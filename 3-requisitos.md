@@ -1,0 +1,32 @@
+# Misión 3: Requisitos — Farmacia (Caso 19)
+
+**Días restantes** = fecha de caducidad − fecha de revisión.
+
+| Días restantes | Clasificación |
+| --- | --- |
+| Menos de 0 | Vencido |
+| De 0 a 30 | Devolución |
+| De 31 a 60 | Promoción |
+| 61 o más | Sin acción |
+
+## Requisitos funcionales
+
+Los ejemplos usan como fecha de revisión el **01/12/2026**.
+
+| ID | Requisito | Se cumple si… | Prioridad |
+| --- | --- | --- | --- |
+| RF1 | El sistema inicia cada mañana por horario y lee todos los lotes del inventario. | Con un inventario de 10 lotes, la ejecución programada inicia sola y lee los 10. | Debe |
+| RF2 | El sistema evalúa por separado cada lote, aunque varios sean del mismo producto (restricción del caso). | Con un producto con 3 lotes que caducan el 21/12/2026, 15/01/2027 y 01/04/2027, quedan en Devolución, Promoción y Sin acción. | Debe |
+| RF3 | El sistema aparta los registros con errores (sin producto o lote, fecha vacía o inválida, o producto y lote repetidos) y continúa con los demás. | Con 7 registros válidos, 1 sin lote, 1 con fecha 31/02/2027 y 1 que repite un válido, clasifica 7 y reporta 3 errores con su motivo. | Debe |
+| RF4 | El sistema marca para promoción los lotes con 31 a 60 días restantes. | Con caducidades 31/12/2026, 01/01/2027, 30/01/2027 y 31/01/2027, marca solo el 01/01/2027 y el 30/01/2027. | Debe |
+| RF5 | El sistema reporta a cada proveedor sus lotes con 0 a 30 días restantes para devolución. | Con 2 proveedores que tienen un lote cada uno con caducidad 31/12/2026, cada proveedor recibe un correo solo con su lote. | Debe |
+| RF6 | El sistema identifica los lotes vencidos para retirarlos de la venta. | Un lote con caducidad 30/11/2026 aparece como Vencido y no en Promoción ni en Devolución. | Debe |
+| RF7 | El sistema envía al encargado un reporte con los lotes vencidos, en devolución, en promoción y los registros con errores. | Al terminar la ejecución, el encargado recibe un correo cuyas cantidades por sección coinciden con los datos de prueba. | Debe |
+
+## Requisitos no funcionales
+
+| ID | Requisito | Se cumple si… | Prioridad |
+| --- | --- | --- | --- |
+| RNF1 | Ejecución en la nube: el proceso no depende de las computadoras del equipo. | Con las computadoras del equipo apagadas, la ejecución programada termina y el reporte llega. | Debe |
+| RNF2 | Seguridad: las contraseñas y claves se guardan en los secretos de la herramienta. | Una revisión de los archivos y del historial de commits encuentra 0 contraseñas o claves. | Debe |
+| RNF3 | Rendimiento: el proceso responde a tiempo con el inventario completo. | Con 500 lotes de prueba, la ejecución dura menos de 5 minutos desde que inicia. | Debería |
