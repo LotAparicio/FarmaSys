@@ -1,0 +1,11 @@
+producto,lote,caducidad,proveedor,correo_proveedor
+Paracetamol 500 mg,P001,2026-12-21,Proveedor Norte,norte@example.com
+Paracetamol 500 mg,P002,2027-01-15,Proveedor Norte,norte@example.com
+Paracetamol 500 mg,P003,2027-04-01,Proveedor Sur,sur@example.com
+Ibuprofeno 400 mg,I001,2026-11-30,Proveedor Sur,sur@example.com
+Loratadina 10 mg,L001,2026-12-31,Proveedor Norte,norte@example.com
+Loratadina 10 mg,L002,2027-01-01,Proveedor Norte,norte@example.com
+Omeprazol 20 mg,O001,2027-01-30,Proveedor Sur,sur@example.com
+Omeprazol 20 mg,,2027-02-10,Proveedor Sur,sur@example.com
+Amoxicilina 500 mg,A001,2027-02-31,Proveedor Norte,norte@example.com
+Paracetamol 500 mg,P001,2026-12-21,Proveedor Norte,norte@example.com
