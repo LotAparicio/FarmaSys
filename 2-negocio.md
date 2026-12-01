@@ -1,21 +1,32 @@
-﻿# Misión 2: Modelo de negocio — Farmacia (Caso 19)
+# Misión 2: Modelo de negocio — Farmacia (Caso 19)
+
+La farmacia vende medicamentos y productos de cuidado personal al público. Cada producto puede tener varios lotes con caducidades distintas, por lo que se controla cada lote por separado.
 
 ## Lienzo de modelo de negocio
 
 | Bloque | Descripción |
 | --- | --- |
-| **Segmentos de clientes** | Pacientes y público general que compran medicamentos de patente, genéricos, OTC y cuidado personal; encargado o dueño de la farmacia y proveedores farmacéuticos. |
-| **Propuesta de valor** | Evitar pérdidas económicas por medicamentos caducados y evitar dispensar productos vencidos mediante la revisión diaria automática de lotes, marcando promociones a 60 días y devoluciones a proveedor a 30 días. |
-| **Canales** | Mostrador físico de la farmacia, hoja de control de lotes / inventario y correo electrónico o canal de aviso al encargado. |
-| **Relación con clientes** | Atención directa y confiable en mostrador, precios promocionales transparentes en lotes próximos a vencer (60 días) y seguimiento oportuno con proveedores (30 días). |
-| **Fuentes de ingreso** | Venta directa de medicamentos y productos de farmacia en mostrador, y recuperación de capital mediante devoluciones o notas de crédito con proveedores antes de caducar. |
-| **Recursos clave** | Registro actualizado de lotes y fechas de caducidad, repositorio/flujo automatizado en la nube (Python + GitHub Actions), datos de catálogo/lotes y encargado de farmacia. |
-| **Actividades clave** | Registrar cada lote con su fecha de caducidad al recibir mercancía, ejecutar la revisión diaria de caducidades, aplicar promociones a los 60 días, gestionar devoluciones a los 30 días y revisar el reporte diario. |
-| **Socios clave** | Distribuidores y laboratorios/proveedores farmacéuticos (políticas de devolución o canje) y proveedor de correo/notificaciones. |
-| **Estructura de costos** | Costo de adquisición de medicamentos (merma/caducidad si no se gestionan), tiempo operativo del personal en revisión de inventario, infraestructura gratuita/nube del flujo y envío de avisos. |
+| **Segmentos de clientes** | Pacientes y público general que compran medicamentos y productos de cuidado personal. |
+| **Propuesta de valor** | Medicamentos de patente, genéricos y de venta libre, además de cuidado personal, vigentes y con precios promocionales en lotes próximos a caducar. |
+| **Canales** | Venta en el mostrador de la farmacia. |
+| **Relación con clientes** | Atención personal en mostrador e información clara sobre las promociones. |
+| **Fuentes de ingreso** | Venta de productos y recuperación de dinero por devoluciones o notas de crédito del proveedor. |
+| **Recursos clave** | Inventario, registro de lotes con su caducidad, personal de la farmacia y flujo automatizado en la nube. |
+| **Actividades clave** | Registrar cada lote al recibirlo, vender, revisar caducidades cada mañana, aplicar promociones (60 días), gestionar devoluciones (30 días) y enviar el reporte al encargado. |
+| **Socios clave** | Distribuidores y laboratorios (políticas de devolución o canje) y servicio de correo para los avisos. |
+| **Estructura de costos** | Compra de medicamentos, merma por caducidad, sueldos, gastos del local y operación del flujo automatizado (plan gratuito). |
 
-## Ahorro estimado de la automatización
+## Valor de la automatización
 
-* **Tiempo por operación:** Revisar manualmente un lote o registro de caducidad, contrastar fechas (60 y 30 días), clasificar lotes repetidos y redactar/enviar el reporte toma aproximadamente **3 minutos** por operación (o ~15 minutos diarios en un lote de 5 revisiones/muestras).
-* **Operaciones por semana:** Supongamos **35 operaciones** de revisión/clasificación de lotes por semana (5 diarias × 7 días).
-* **Tiempo ahorrado estimado:** `35 operaciones/semana × 3 min` = **105 minutos/semana** (~1.75 horas a la semana de trabajo repetitivo y propenso a errores de cálculo de fechas), además de reducir caducidades no detectadas a tiempo.
+El sistema revisa cada mañana todos los lotes, marca para promoción los que vencen en 60 días, reporta al proveedor los que vencen en 30 días y envía el reporte al encargado. Así se reduce la merma y el riesgo de vender productos caducados.
+
+## Ahorro estimado
+
+| Dato | Estimación |
+| --- | --- |
+| Operación | Revisar a mano un lote: comparar su fecha, clasificarlo y anotarlo en el reporte |
+| Tiempo por operación | 3 minutos |
+| Operaciones por semana | 35 (5 lotes diarios × 7 días) |
+| **Tiempo ahorrado por semana** | **35 × 3 = 105 minutos (1.75 horas)** |
+
+Son valores estimados; el tiempo real se medirá con cronómetro en la Misión 7.
