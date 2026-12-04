@@ -64,38 +64,90 @@ def revisar_lotes(ruta_csv: Path, fecha_referencia: date) -> dict:
 
 
 def construir_reporte(resultados: dict, fecha_referencia: date) -> str:
+    n_dev = len(resultados["devolucion_30"])
+    n_promo = len(resultados["promocion_60"])
+    n_venc = len(resultados["vencidos"])
+    n_vig = len(resultados["vigentes"])
+    n_err = len(resultados["errores"])
+
     lineas = [
-        f"REPORTE DIARIO FARMA-SYS - {fecha_referencia.isoformat()}",
-        "=" * 55,
+        "🏥 *FARMA-SYS | Control Diario de Caducidades*",
+        f"📅 *Fecha de revisión:* `{fecha_referencia.isoformat()}`",
+        "¡Hola! 👋 Aquí tienes el resumen de tu inventario para tomar decisiones rápido sin enredos.",
         "",
-        f"1. DEVOLUCIÓN A PROVEEDOR (<= 30 días): {len(resultados['devolucion_30'])} lote(s)",
+        "📋 *MENÚ RÁPIDO DE ACCIONES*",
+        f"• *1️⃣ Devolver a proveedor (≤ 30 días):* {n_dev} lote(s)",
+        f"• *2️⃣ Poner en promoción (31 a 60 días):* {n_promo} lote(s)",
+        f"• *3️⃣ Retirar por vencimiento (< 0 días):* {n_venc} lote(s)",
+        f"• *✅ Vigentes sin urgencia (> 60 días):* {n_vig} lote(s)",
     ]
-    for item in resultados["devolucion_30"]:
-        lineas.append(
-            f"   - {item['producto']} | Lote: {item['lote']} | Caduca: {item['fecha_caducidad']} "
-            f"({item['dias_restantes']} días) | Cant: {item['cantidad']}"
-        )
+    if n_err:
+        lineas.append(f"• *⚠️ Revisar datos en archivo CSV:* {n_err} fila(s)")
 
-    lineas.append("")
-    lineas.append(f"2. MARCAR PARA PROMOCIÓN (31 a 60 días): {len(resultados['promocion_60'])} lote(s)")
-    for item in resultados["promocion_60"]:
-        lineas.append(
-            f"   - {item['producto']} | Lote: {item['lote']} | Caduca: {item['fecha_caducidad']} "
-            f"({item['dias_restantes']} días) | Cant: {item['cantidad']}"
-        )
+    lineas.extend([
+        "",
+        "━━━━━━━━━━━━━━━━━━━━",
+        f"*1️⃣ DEVOLUCIÓN A PROVEEDOR* ({n_dev})",
+        "_Tip: Coordina devolución o cambio antes de que se cumpla el plazo._",
+    ])
+    if resultados["devolucion_30"]:
+        for item in resultados["devolucion_30"]:
+            lineas.append(
+                f"  • *{item['producto']}* — Lote `{item['lote']}`\n"
+                f"    Caduca: `{item['fecha_caducidad']}` (quedan *{item['dias_restantes']} días*) | Cant: *{item['cantidad']}*"
+            )
+    else:
+        lineas.append("  _Sin lotes en este rango por hoy._")
 
-    lineas.append("")
-    lineas.append(f"3. LOTES YA VENCIDOS (< 0 días): {len(resultados['vencidos'])} lote(s)")
-    for item in resultados["vencidos"]:
-        lineas.append(
-            f"   - {item['producto']} | Lote: {item['lote']} | Caducó: {item['fecha_caducidad']} | Cant: {item['cantidad']}"
-        )
+    lineas.extend([
+        "",
+        "━━━━━━━━━━━━━━━━━━━━",
+        f"*2️⃣ MARCAR PARA PROMOCIÓN* ({n_promo})",
+        "_Tip: Ideal para impulsar salida en mostrador o descuentos controlados._",
+    ])
+    if resultados["promocion_60"]:
+        for item in resultados["promocion_60"]:
+            lineas.append(
+                f"  • *{item['producto']}* — Lote `{item['lote']}`\n"
+                f"    Caduca: `{item['fecha_caducidad']}` (quedan *{item['dias_restantes']} días*) | Cant: *{item['cantidad']}*"
+            )
+    else:
+        lineas.append("  _Sin lotes en este rango por hoy._")
+
+    lineas.extend([
+        "",
+        "━━━━━━━━━━━━━━━━━━━━",
+        f"*3️⃣ LOTES YA VENCIDOS* ({n_venc})",
+        "_Importante: Separa estos lotes de venta y sigue el protocolo de baja/merma._",
+    ])
+    if resultados["vencidos"]:
+        for item in resultados["vencidos"]:
+            lineas.append(
+                f"  • *{item['producto']}* — Lote `{item['lote']}`\n"
+                f"    Caducó el `{item['fecha_caducidad']}` | Cant: *{item['cantidad']}*"
+            )
+    else:
+        lineas.append("  _¡Ningún lote vencido! Todo en orden por ese lado._")
 
     if resultados["errores"]:
-        lineas.append("")
-        lineas.append(f"4. REGISTROS CON ERROR OMITIDOS: {len(resultados['errores'])}")
+        lineas.extend([
+            "",
+            "━━━━━━━━━━━━━━━━━━━━",
+            f"*⚠️ FILAS CON ERROR OMITIDAS* ({n_err})",
+            "_No te preocupes, el resto sí se revisó. Solo corrige estas fechas/datos en `lotes.csv` (usa formato AAAA-MM-DD):_",
+        ])
         for err in resultados["errores"]:
-            lineas.append(f"   - {err}")
+            lineas.append(f"  • `{err}`")
+
+    lineas.extend([
+        "",
+        "━━━━━━━━━━━━━━━━━━━━",
+        "💡 *Guía rápida para quien usa esto por primera vez:*",
+        "• *Caduca en ≤ 30 días:* avisa a compras/proveedor para trámite de devolución.",
+        "• *Caduca en 31–60 días:* da prioridad de rotación para evitar que se quede.",
+        "• *Ya vencido:* sácalo de existencia activa para no dispensarlo.",
+        "• *¿Dudas con el sistema?* Revisa el archivo `README.md` del proyecto.",
+    ])
 
     return "\n".join(lineas)
 
@@ -107,10 +159,18 @@ def enviar_telegram(reporte: str) -> bool:
         return False
 
     url = f"https://api.telegram.org/bot{token}/sendMessage"
-    data = urllib.parse.urlencode({"chat_id": chat_id, "text": reporte}).encode("utf-8")
+    payload = {"chat_id": chat_id, "text": reporte, "parse_mode": "Markdown"}
+    data = urllib.parse.urlencode(payload).encode("utf-8")
     req = urllib.request.Request(url, data=data, method="POST")
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        return 200 <= resp.status < 300
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return 200 <= resp.status < 300
+    except urllib.error.HTTPError:
+        payload_plano = {"chat_id": chat_id, "text": reporte}
+        data_plano = urllib.parse.urlencode(payload_plano).encode("utf-8")
+        req_plano = urllib.request.Request(url, data=data_plano, method="POST")
+        with urllib.request.urlopen(req_plano, timeout=15) as resp:
+            return 200 <= resp.status < 300
 
 
 def enviar_correo(reporte: str, fecha_referencia: date) -> bool:
