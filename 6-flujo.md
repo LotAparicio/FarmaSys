@@ -1,4 +1,4 @@
-@'
+
 # Misión 6: Flujo del proceso — Farmacia (Caso 19)
 
 ## Diagrama del flujo
