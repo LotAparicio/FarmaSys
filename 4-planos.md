@@ -6,7 +6,7 @@ Los rectángulos son actores (personas o sistemas externos) y los óvalos son ca
 
 ```mermaid
 flowchart LR
-    GA["«sistema externo»<br/>Programador de GitHub Actions"]
+    GA["«sistema externo»<br/>Disparador programado (GitHub Actions)"]
     EQ["«persona»<br/>Integrante del equipo"]
 
     subgraph SIS[FarmaSys]
@@ -46,7 +46,7 @@ classDiagram
     }
     class Inventario {
         +str ruta
-        +leer() list
+        +cargar_lotes() list
     }
     class Validador {
         +set claves_vistas
@@ -60,6 +60,11 @@ classDiagram
         +str correo_proveedor
         +dias_restantes(fecha) int
         +clasificar(fecha) str
+    }
+    class EvaluadorCaducidades {
+        +int umbral_promocion = 60
+        +int umbral_devolucion = 30
+        +clasificar_lote(Lote lote, date fecha) str
     }
     class ErrorRegistro {
         +int fila
@@ -78,7 +83,6 @@ classDiagram
     class Notificador {
         +str usuario
         -str contrasena
-        +avisar_proveedores(reporte) None
         +avisar_encargado(reporte) None
         -enviar(destinatario, asunto, texto) None
     }
@@ -92,6 +96,8 @@ classDiagram
     Reporte o-- Lote : agrupa
     Reporte o-- ErrorRegistro : contiene
     Notificador ..> Reporte : envía
+    Revision --> EvaluadorCaducidades : clasifica con
+    EvaluadorCaducidades ..> Lote : evalúa
 ```
 
 ## 3. Tabla de trazabilidad
@@ -100,13 +106,13 @@ Los pasos corresponden al diagrama de `6-flujo.md`.
 
 | Requisito | Caso de uso | Clase | Paso del flujo |
 | --- | --- | --- | --- |
-| RF1 | CU1, CU2 | Revision, Inventario | Disparador, 1. Leer el inventario |
-| RF2 | CU4 | Lote | 2. Tomar el siguiente registro, 4. Calcular días |
-| RF3 | CU3 | Validador, ErrorRegistro | 3. Validar |
-| RF4 | CU4 | Lote, Reporte | 4. Calcular días, 5. Clasificar |
-| RF5 | CU4, CU5 | Lote, Reporte, Notificador | 5. Clasificar, 6 y 7. Avisar a proveedores |
-| RF6 | CU4 | Lote, Reporte | 5. Clasificar |
-| RF7 | CU6 | Reporte, Notificador | 8. Reporte final |
+| RF1 | CU1, CU2 | Revision, Inventario | Disparador, 1. Cargar inventario |
+| RF2 | CU4 | Lote, EvaluadorCaducidades | 2. Tomar el siguiente registro, 5. Clasificar lote |
+| RF3 | CU3 | Validador, ErrorRegistro | 3. Validar datos |
+| RF4 | CU4 | Lote, EvaluadorCaducidades, Reporte | 4. Calcular días restantes, 5. Clasificar lote |
+| RF5 | CU4, CU6 | Lote, EvaluadorCaducidades, Reporte, Notificador | 5. Clasificar lote, 6. Construir reporte, 7. Enviar reporte |
+| RF6 | CU4 | Lote, EvaluadorCaducidades, Reporte | 5. Clasificar lote, 6. Construir reporte |
+| RF7 | CU6 | Reporte, Notificador | 6. Construir reporte, 7. Enviar reporte |
 | RNF1 | CU1 | Revision | Disparador |
-| RNF2 | CU5, CU6 | Notificador | 6 y 7. Avisar a proveedores, 8. Reporte final |
-| RNF3 | CU1 | Revision | Del disparador al paso 8 |
+| RNF2 | CU6 | Notificador | 6 y 7. Enviar reporte |
+| RNF3 | CU1 | Revision | Del disparador al paso 7 |
