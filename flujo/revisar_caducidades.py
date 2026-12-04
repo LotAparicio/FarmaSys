@@ -17,13 +17,17 @@ def revisar_lotes(ruta_csv: Path, fecha_referencia: date) -> dict:
         "errores": [],
     }
 
-    with ruta_csv.open(mode="r", encoding="utf-8", newline="") as archivo:
+    with ruta_csv.open(mode="r", encoding="utf-8-sig", newline="") as archivo:
         lector = csv.DictReader(archivo)
         for num_fila, fila in enumerate(lector, start=2):
-            producto = (fila.get("producto") or "").strip()
-            lote = (fila.get("lote") or "").strip()
-            caducidad_txt = (fila.get("fecha_caducidad") or "").strip()
-            cantidad_txt = (fila.get("cantidad") or "").strip()
+            fila_limpia = {
+                (k or "").strip().lower(): (v or "").strip()
+                for k, v in fila.items()
+            }
+            producto = fila_limpia.get("producto", "")
+            lote = fila_limpia.get("lote", "")
+            caducidad_txt = fila_limpia.get("fecha_caducidad", "")
+            cantidad_txt = fila_limpia.get("cantidad", "")
 
             try:
                 if not producto or not lote:
