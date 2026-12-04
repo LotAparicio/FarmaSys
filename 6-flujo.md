@@ -23,16 +23,3 @@ flowchart TD
     C -- No --> M[6. Construir reporte diario consolidado]
     M --> N[7. Enviar reporte al encargado mediante GitHub Secrets]
     N --> O([Fin])
-
-## Pasos del flujo y trazabilidad con requisitos
-
-| Paso | Qué hace | Manejo de excepciones / reglas | Requisito |
-| --- | --- | --- | --- |
-| Disparador | Inicia automáticamente cada mañana en `ubuntu-latest` mediante `schedule` (`cron`) o de forma manual con `workflow_dispatch` | Permite pasar `fecha_referencia` opcional en pruebas sin tocar el código | RF1, RNF1 |
-| 1. Cargar inventario | Lee los registros de `flujo/lotes.csv` usando codificación `utf-8-sig` y normalización de encabezados | Tolera archivos exportados desde Excel/Windows con BOM | RF1 |
-| 2. Tomar siguiente registro | Evalúa fila por fila cada registro del inventario | Mantiene cada lote independiente aunque pertenezca al mismo producto | RF2 |
-| 3. Validar datos | Verifica que `producto` y `lote` no estén vacíos, que `fecha_caducidad` cumpla `YYYY-MM-DD` y que `cantidad >= 0` | Si un registro falla, lo anota en la sección de errores omitidos y continúa sin abortar | RF3, RF7 |
-| 4. Calcular días restantes | Calcula `(fecha_caducidad - fecha_referencia).days` | Usa `date.today()` en producción o `FECHA_REFERENCIA` en pruebas | RF3 |
-| 5. Clasificar lote | Asigna categoría: Vencido (`< 0`), Devolución (`0 a 30`), Promoción (`31 a 60`) o Vigente (`> 60`) | Cada lote se clasifica según su propia fecha de caducidad | RF4, RF5 |
-| 6. Construir reporte | Agrupa en texto claro devoluciones, promociones, vencidos y registros con error omitidos | Incluye producto, código de lote, fecha, días restantes y cantidad | RF6 |
-| 7. Enviar reporte | Imprime el reporte en el log de GitHub Actions y lo envía al encargado por Telegram o correo SMTP | Las credenciales se leen desde variables de entorno / GitHub Secrets, nunca en el código | RF6, RNF2 |
