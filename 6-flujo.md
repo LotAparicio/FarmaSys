@@ -7,7 +7,7 @@ flowchart TD
     A([Disparador: cron diario o workflow_dispatch en GitHub Actions]) --> B[1. Cargar inventario desde flujo/lotes.csv]
     B --> C{¿Quedan registros por revisar?}
     C -- Sí --> D[2. Tomar el siguiente registro de lote]
-    D --> E{3. ¿Producto, lote, fecha y cantidad válidos?}
+    D --> E{3. ¿Datos válidos y lote no repetido?}
     E -- No --> F[Registrar error con motivo y continuar]
     E -- Sí --> G[4. Calcular días restantes contra fecha de referencia]
     G --> H{5. ¿Cuántos días restantes tiene el lote?}
@@ -29,14 +29,14 @@ flowchart TD
 
 | Paso | Qué hace | Manejo de excepciones / reglas | Requisito |
 | --- | --- | --- | --- |
-| **Disparador** | Inicia automáticamente cada mañana en `ubuntu-latest` mediante `schedule` (`cron`) o de forma manual con `workflow_dispatch` | Permite pasar `fecha_referencia` opcional en pruebas sin tocar el código | RF1, RNF1 |
+| **Disparador** | Inicia automáticamente cada mañana en `ubuntu-24.04` mediante `schedule` (`cron`) o de forma manual con `workflow_dispatch` | Permite pasar `fecha_referencia` opcional en pruebas sin tocar el código | RF1, RNF1 |
 | **1. Cargar inventario** | Lee los registros de `flujo/lotes.csv` usando codificación `utf-8-sig` y normalización de encabezados | Tolera archivos exportados desde Excel/Windows con BOM | RF1 |
 | **2. Tomar siguiente registro** | Evalúa fila por fila cada registro del inventario | Mantiene cada lote independiente aunque pertenezca al mismo producto | RF2 |
-| **3. Validar datos** | Verifica que `producto` y `lote` no estén vacíos, que `fecha_caducidad` cumpla `YYYY-MM-DD` y que `cantidad >= 0` | Si un registro falla, lo anota en la sección de errores omitidos y continúa sin abortar | RF3, RF7 |
-| **4. Calcular días restantes** | Calcula `(fecha_caducidad - fecha_referencia).days` | Usa `date.today()` en producción o `FECHA_REFERENCIA` en pruebas | RF3 |
-| **5. Clasificar lote** | Asigna categoría: Vencido (`< 0`), Devolución (`0 a 30`), Promoción (`31 a 60`) o Vigente (`> 60`) | Cada lote se clasifica según su propia fecha de caducidad | RF4, RF5 |
-| **6. Construir reporte** | Agrupa en texto claro devoluciones, promociones, vencidos y registros con error omitidos | Incluye producto, código de lote, fecha, días restantes y cantidad | RF6 |
-| **7. Enviar reporte** | Imprime el reporte en el log de GitHub Actions y lo envía al encargado por Telegram o correo SMTP | Las credenciales se leen desde variables de entorno / GitHub Secrets, nunca en el código | RF6, RNF2 |
+| **3. Validar datos** | Verifica que `producto` y `lote` no estén vacíos, que `fecha_caducidad` cumpla `YYYY-MM-DD` y que `cantidad >= 0` y que el par producto-lote no se repita | Si un registro falla, lo anota en la sección de errores omitidos y continúa sin abortar | RF3 |
+| **4. Calcular días restantes** | Calcula `(fecha_caducidad - fecha_referencia).days` | Usa `date.today()` en producción o `FECHA_REFERENCIA` en pruebas | RF4, RF5, RF6 |
+| **5. Clasificar lote** | Asigna categoría: Vencido (`< 0`), Devolución (`0 a 30`), Promoción (`31 a 60`) o Vigente (`> 60`) | Cada lote se clasifica según su propia fecha de caducidad | RF2, RF4, RF5, RF6 |
+| **6. Construir reporte** | Agrupa en texto claro devoluciones, promociones, vencidos y registros con error omitidos | Incluye producto, código de lote, fecha, días restantes y cantidad | RF5, RF6, RF7 |
+| **7. Enviar reporte** | Imprime el reporte en el log de GitHub Actions y lo envía al encargado por Telegram o correo SMTP | Las credenciales se leen desde variables de entorno / GitHub Secrets, nunca en el código | RF7, RNF2 |
 
 ## Estado de construcción y operación
 
