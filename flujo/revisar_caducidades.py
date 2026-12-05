@@ -76,12 +76,15 @@ def _clasificar_lotes(registros_raw: list[dict], fecha_referencia: date, errores
 
 
 def revisar_lotes(ruta_csv: Path, fecha_referencia: date, ruta_db: Path = RUTA_DB_DEFAULT) -> dict:
-    if ruta_csv and ruta_csv.exists():
-        pass
-    else:
+    if not ruta_csv or not ruta_csv.exists():
         lotes_bd = obtener_lotes_activos(ruta_db)
         if lotes_bd:
             return _clasificar_lotes(lotes_bd, fecha_referencia)
+        return _clasificar_lotes(
+            [],
+            fecha_referencia,
+            [f"No se encontró el archivo de inventario '{ruta_csv}' ni hay lotes activos en '{ruta_db}'."],
+        )
 
     registros_csv = []
     errores_csv = []
@@ -243,11 +246,18 @@ def enviar_telegram(reporte: str) -> bool:
         with urllib.request.urlopen(req, timeout=15) as resp:
             return 200 <= resp.status < 300
     except urllib.error.HTTPError:
-        payload_plano = {"chat_id": chat_id, "text": reporte}
-        data_plano = urllib.parse.urlencode(payload_plano).encode("utf-8")
-        req_plano = urllib.request.Request(url, data=data_plano, method="POST")
-        with urllib.request.urlopen(req_plano, timeout=15) as resp:
-            return 200 <= resp.status < 300
+        try:
+            payload_plano = {"chat_id": chat_id, "text": reporte}
+            data_plano = urllib.parse.urlencode(payload_plano).encode("utf-8")
+            req_plano = urllib.request.Request(url, data=data_plano, method="POST")
+            with urllib.request.urlopen(req_plano, timeout=15) as resp:
+                return 200 <= resp.status < 300
+        except (urllib.error.URLError, TimeoutError, OSError) as err:
+            print(f"[AVISO] Error enviando a Telegram (texto plano): {err}")
+            return False
+    except (urllib.error.URLError, TimeoutError, OSError) as err:
+        print(f"[AVISO] Error enviando a Telegram: {err}")
+        return False
 
 
 def enviar_correo(reporte: str, fecha_referencia: date) -> bool:
@@ -266,12 +276,21 @@ def enviar_correo(reporte: str, fecha_referencia: date) -> bool:
     msg["To"] = destinatario
     msg.set_content(reporte)
 
-    port = int(port_raw or "587")
-    with smtplib.SMTP(host, port, timeout=20) as server:
-        server.starttls()
-        server.login(user, password)
-        server.send_message(msg)
-    return True
+    try:
+        port = int(port_raw or "587")
+    except ValueError:
+        print(f"[AVISO] SMTP_PORT inválido ('{port_raw}'), usando 587.")
+        port = 587
+
+    try:
+        with smtplib.SMTP(host, port, timeout=20) as server:
+            server.starttls()
+            server.login(user, password)
+            server.send_message(msg)
+        return True
+    except (smtplib.SMTPException, TimeoutError, OSError) as err:
+        print(f"[AVISO] Error enviando correo SMTP: {err}")
+        return False
 
 
 def main() -> None:
@@ -279,7 +298,12 @@ def main() -> None:
     ruta_csv = Path(os.getenv("RUTA_LOTES", base_dir / "lotes.csv"))
     ruta_db = Path(os.getenv("RUTA_DB", base_dir / "farmasys.db"))
     fecha_env = os.getenv("FECHA_REFERENCIA", "").strip()
-    hoy = datetime.strptime(fecha_env, "%Y-%m-%d").date() if fecha_env else date.today()
+    hoy = date.today()
+    if fecha_env:
+        try:
+            hoy = datetime.strptime(fecha_env, "%Y-%m-%d").date()
+        except ValueError:
+            print(f"[AVISO] FECHA_REFERENCIA inválida ('{fecha_env}'), usando fecha actual {hoy.isoformat()}.")
 
     resultados = revisar_lotes(ruta_csv, hoy, ruta_db)
     reporte = construir_reporte(resultados, hoy)
