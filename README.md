@@ -9,7 +9,7 @@
 | **Cliente** | Farmacia (control de lotes y caducidades) |
 | **Proceso automatizado** | Revisión diaria de caducidades por lote: promoción (60 días), devolución a proveedor (30 días) y reporte al encargado |
 | **Caso 19** | Kenia Guadalupe Hernández Torres · Tonatiuh Lot Aparicio García |
-| **Video** | [Ver demostración (2 min)](https://drive.google.com/file/d/1L_JVyu-MuTZncMMVumfRVFjZh9bht3kn/view?usp=drive_link) |
+| **Video** | [Ver demostración](https://drive.google.com/file/d/1L_JVyu-MuTZncMMVumfRVFjZh9bht3kn/view?usp=drive_link) |
 
 ## ¿Cómo funciona?
 
