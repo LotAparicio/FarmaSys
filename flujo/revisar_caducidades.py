@@ -1,4 +1,6 @@
 ﻿import csv
+import re
+import unicodedata
 import os
 import smtplib
 import urllib.parse
@@ -8,6 +10,73 @@ from email.message import EmailMessage
 from pathlib import Path
 
 from bd_medicamentos import RUTA_DB_DEFAULT, obtener_lotes_activos
+
+
+def _normalizar_encabezado(clave: str | None) -> str:
+    texto = (clave or "").strip().lower()
+    texto = "".join(
+        ch for ch in unicodedata.normalize("NFD", texto)
+        if unicodedata.category(ch) != "Mn"
+    )
+    texto = re.sub(r"[^a-z0-9]+", "_", texto).strip("_")
+    alias = {
+        "fecha_de_caducidad": "fecha_caducidad",
+        "caducidad": "fecha_caducidad",
+        "fecha_vencimiento": "fecha_caducidad",
+        "cant": "cantidad",
+        "unidades": "cantidad",
+        "no_lote": "lote",
+        "num_lote": "lote",
+        "numero_de_lote": "lote",
+        "medicamento": "producto",
+        "nombre_producto": "producto",
+    }
+    return alias.get(texto, texto)
+
+
+def _parsear_fecha(valor: str) -> date:
+    txt = (valor or "").strip()
+    if not txt:
+        raise ValueError("Fecha de caducidad vacía")
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(txt, fmt).date()
+        except ValueError:
+            continue
+    raise ValueError(f"Fecha de caducidad inválida ('{txt}'); usa AAAA-MM-DD o DD/MM/AAAA")
+
+
+def _parsear_cantidad(valor: object) -> int:
+    txt = str(valor if valor is not None else "").strip()
+    if not txt:
+        raise ValueError("Cantidad vacía")
+    try:
+        cantidad = int(txt)
+    except ValueError as err:
+        raise ValueError(f"Cantidad inválida ('{txt}'); debe ser un número entero") from err
+    if cantidad < 0:
+        raise ValueError(f"Cantidad negativa ({cantidad})")
+    return cantidad
+
+
+def _validar_registro(
+    producto: str,
+    lote: str,
+    caducidad_txt: str,
+    cantidad_raw: object,
+    vistos: set[tuple[str, str]] | None = None,
+) -> tuple[date, int]:
+    if not producto or not lote:
+        raise ValueError("Producto o lote vacío")
+    if vistos is not None:
+        clave_duplicado = (producto.casefold(), lote.casefold())
+        if clave_duplicado in vistos:
+            raise ValueError(f"Producto y lote repetidos ({producto} / {lote})")
+    fecha_cad = _parsear_fecha(caducidad_txt)
+    cantidad = _parsear_cantidad(cantidad_raw)
+    if vistos is not None:
+        vistos.add((producto.casefold(), lote.casefold()))
+    return fecha_cad, cantidad
 
 
 def _clasificar_lotes(registros_raw: list[dict], fecha_referencia: date, errores_previos: list[str] | None = None) -> dict:
@@ -25,7 +94,7 @@ def _clasificar_lotes(registros_raw: list[dict], fecha_referencia: date, errores
         producto = (item.get("producto") or "").strip()
         lote = (item.get("lote") or "").strip()
         caducidad_txt = (item.get("fecha_caducidad") or "").strip()
-        cantidad_txt = str(item.get("cantidad", "")).strip()
+        cantidad_raw = item.get("cantidad", "")
         principio_activo = (item.get("principio_activo") or "").strip()
         presentacion = (item.get("presentacion") or "").strip()
         proveedor = (item.get("proveedor") or "").strip()
@@ -34,20 +103,10 @@ def _clasificar_lotes(registros_raw: list[dict], fecha_referencia: date, errores
         fila_label = item.get("fila_label") or f"{producto or 'SIN_PRODUCTO'} / {lote or 'SIN_LOTE'}"
 
         try:
-            if not producto or not lote:
-                raise ValueError("Producto o lote vacío")
-            clave_duplicado = (producto.casefold(), lote.casefold())
-            if clave_duplicado in vistos:
-                raise ValueError(f"Producto y lote repetidos ({producto} / {lote})")
-            fecha_cad = datetime.strptime(caducidad_txt, "%Y-%m-%d").date()
-            cantidad = int(cantidad_txt)
-            if cantidad < 0:
-                raise ValueError("Cantidad negativa")
+            fecha_cad, cantidad = _validar_registro(producto, lote, caducidad_txt, cantidad_raw, vistos)
         except ValueError as err:
             resultados["errores"].append(f"{fila_label}: {err}")
             continue
-
-        vistos.add(clave_duplicado)
 
         dias_restantes = (fecha_cad - fecha_referencia).days
         registro = {
@@ -99,10 +158,10 @@ def _leer_csv_robusto(ruta_csv: Path) -> tuple[list[dict], list[str]]:
     errores_csv = []
 
     for num_fila, fila in enumerate(lector, start=2):
-        extras = fila.pop(None, None)
+        extras = [x for x in (fila.pop(None, None) or []) if str(x).strip()]
         fila_limpia = {}
         for k, v in fila.items():
-            clave = (k or "").strip().lower()
+            clave = _normalizar_encabezado(k)
             if not clave:
                 continue
             if isinstance(v, list):
@@ -119,18 +178,13 @@ def _leer_csv_robusto(ruta_csv: Path) -> tuple[list[dict], list[str]]:
 
         try:
             if extras:
-                raise ValueError(f"Columnas o comas extra en la fila ({', '.join(str(x).strip() for x in extras)})")
-            if not producto or not lote:
-                raise ValueError("Producto o lote vacío")
-            datetime.strptime(caducidad_txt, "%Y-%m-%d")
-            cantidad = int(cantidad_txt)
-            if cantidad < 0:
-                raise ValueError("Cantidad negativa")
+                raise ValueError(f"Columnas o datos extra en la fila ({', '.join(str(x).strip() for x in extras)})")
+            fecha_cad, cantidad = _validar_registro(producto, lote, caducidad_txt, cantidad_txt)
             registros_csv.append(
                 {
                     "producto": producto,
                     "lote": lote,
-                    "fecha_caducidad": caducidad_txt,
+                    "fecha_caducidad": fecha_cad.isoformat(),
                     "cantidad": cantidad,
                     "principio_activo": fila_limpia.get("principio_activo", ""),
                     "presentacion": fila_limpia.get("presentacion", ""),

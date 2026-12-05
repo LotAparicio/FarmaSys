@@ -69,6 +69,7 @@ classDiagram
         +list vencidos
         +list devoluciones
         +list promociones
+        +list vigentes
         +list errores
         +agregar_lote(lote, categoria) None
         +agregar_error(error) None
@@ -103,10 +104,10 @@ Los pasos corresponden al diagrama de `6-flujo.md`.
 | RF1 | CU1, CU2 | Revision, Inventario | Disparador, 1. Cargar inventario |
 | RF2 | CU4 | Lote, EvaluadorCaducidades | 2. Tomar el siguiente registro, 5. Clasificar lote |
 | RF3 | CU3 | Validador, ErrorRegistro | 3. Validar datos |
-| RF4 | CU4 | Lote, EvaluadorCaducidades, Reporte | 4. Calcular días restantes, 5. Clasificar lote |
+| RF4 | CU4 | Lote, EvaluadorCaducidades, Reporte | 4. Calcular días restantes, 5. Clasificar lote, 6. Construir reporte |
 | RF5 | CU4, CU5 | Lote, EvaluadorCaducidades, Reporte, Notificador | 5. Clasificar lote, 6. Construir reporte, 7. Enviar reporte |
-| RF6 | CU4 | Lote, EvaluadorCaducidades, Reporte | 5. Clasificar lote, 6. Construir reporte |
+| RF6 | CU4, CU5 | Lote, EvaluadorCaducidades, Reporte, Notificador | 5. Clasificar lote, 6. Construir reporte, 7. Enviar reporte |
 | RF7 | CU5 | Reporte, Notificador | 6. Construir reporte, 7. Enviar reporte |
 | RNF1 | CU1 | Revision | Disparador |
-| RNF2 | CU5 | Notificador | 6 y 7. Enviar reporte |
+| RNF2 | CU1, CU5 | Revision, Notificador | Disparador, 7. Enviar reporte |
 | RNF3 | CU1 | Revision | Del disparador al paso 7 |

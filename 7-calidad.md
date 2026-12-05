@@ -12,32 +12,23 @@
 
 | ID | Dato o escenario de entrada | Resultado esperado | Resultado obtenido | ¿Pasa? |
 | --- | --- | --- | --- | --- |
-| RF1 | `flujo/lotes.csv` con 7 registros (incluyendo CSV guardado desde Excel o con coma extra) | Lee todos los registros sin tronar por codificación, `;` o comas extra | Procesa los registros válidos y reporta filas inválidas/con coma extra sin abortar | Sí |
+| RF1 | `flujo/lotes.csv` con 7 registros (incluyendo `;`, `cp1252`, `20/12/2026` y `Fecha de caducidad`) | Lee todos los registros y normaliza fechas/encabezados | Procesa los registros válidos y reporta filas inválidas con motivo en español | Sí |
 | RF2 | `Paracetamol 500mg` con `LOTE-A1`, `LOTE-B2` y `LOTE-C3` | Cada lote queda en su rango independiente | `LOTE-A1` en devolución, `LOTE-B2` en promoción y `LOTE-C3` vigente | Sí |
-| RF3 | `Omeprazol 20mg` / `LOTE-ERR` con `fecha-invalida`, filas sin lote/producto, duplicados o coma extra | Aparta los inválidos con motivo y continúa con los válidos | Aparta cada error con su motivo (`Fila 8...`, duplicado o columna extra) y clasifica los válidos | Sí |
+| RF3 | `Omeprazol 20mg` / `LOTE-ERR` con `fecha-invalida`, sin lote/producto, duplicados o datos extra | Aparta los inválidos con motivo en español y continúa con los válidos | Aparta cada error con motivo en español y clasifica los válidos | Sí |
 | RF4 | Lotes a 48 días (`LOTE-B2`, `2027-01-22`) y 44 días (`LOTE-E5`, `2027-01-18`) al `2026-12-05` | Marcan en promoción (31 a 60 días) | `LOTE-B2` y `LOTE-E5` listados en promoción | Sí |
 | RF5 | Lotes a 15 días (`LOTE-A1`, `2026-12-20`) y 10 días (`LOTE-D4`, `2026-12-15`) al `2026-12-05` | Marcan en devolución a proveedor (0 a 30 días) | `LOTE-A1` y `LOTE-D4` listados en devolución a proveedor | Sí |
 | RF6 | `Loratadina 10mg` / `LOTE-F6` caducado el `2026-11-25` al `2026-12-05` | Aparece solo en vencidos (< 0 días) | Listado únicamente en vencidos | Sí |
-| RF7 | Reporte completo (incluso si supera 4,096 caracteres en Telegram) | Llega completo al encargado en fragmentos ordenados si es largo | Fragmentación automática por bloques y envío por Telegram/correo o consola | Sí |
-| RNF1 | Ejecución programada en GitHub Actions sin PC encendida | Termina en la nube y envía el reporte | Disparador `cron` y `workflow_dispatch` en `.github/workflows/caducidades.yml` | Sí |
+| RF7 | Corrida completa y reporte largo (> 4,096 caracteres) en Telegram | Llega completo al encargado en partes ordenadas | Telegram (corrida #5) y fragmentación en bloques seguros | Sí |
+| RNF1 | Ejecución programada en GitHub Actions sin PC encendida | Termina en la nube y envía el reporte | corrida #5, cron del 05/12, en verde | Sí |
 | RNF2 | Revisión de archivos e historial de Git | 0 secretos o contraseñas en texto plano | Secretos leídos desde variables de entorno / GitHub Secrets; `farmasys.db` ignorado | Sí |
 | RNF3 | Inventario de 500 lotes | Ejecución menor a 5 minutos | Completada en menos de 1 s en prueba local con 500 lotes | Sí |
 
 ## 3. Revisión cruzada de código (`/flujo`)
 
-| Punto | Qué se revisó | Hallazgo | Commit de corrección |
-| --- | --- | --- | --- |
-| a) Lógica repetida | `flujo/revisar_caducidades.py` | Clasificación centralizada en `_clasificar_lotes`, lectura CSV en `_leer_csv_robusto` y envío en `_fragmentar_mensaje` | `a07cedb` / `3fbfaf0` |
-| b) Código o archivos sin usar | Estructura del repositorio | Módulos activos en `flujo/` (`revisar_caducidades.py`, `bd_medicamentos.py`, `bot_telegram_foto.py`, `registro_foto.py`) y `mision5/` documentada | `8118de8` |
-| c) Versiones | `.github/workflows/caducidades.yml` vs. `5-herramientas.md` | Alineado con `Python 3.12` en workflow, `ubuntu-latest`, `actions/checkout@v4`, `actions/setup-python@v5`, `sqlite3` y Gemini | `8118de8` |
-| d) Páginas web/HTML | Todo el repositorio | No aplica (automatización en Python/Actions y bot de Telegram) | — |
-| e) Contraseñas o tokens | Código e historial | Sin credenciales hardcodeadas; uso de variables de entorno / GitHub Secrets | — |
-
-## 4. Seguimiento Misión 1 (issues e hitos)
-
-| Tipo | Referencia / Hito | Estado | Notas |
-| --- | --- | --- | --- |
-| Hito | Definición del caso de farmacia y negocio (`2-negocio.md`, `3-requisitos.md`) | Completado | Reglas de vencido, devolución (0–30 días), promoción (31–60 días) y vigentes (> 60 días) |
-| Hito | Automatización en GitHub Actions y flujo (`6-flujo.md`, `caducidades.yml`) | Completado | Ejecución programada y manual con `flujo/revisar_caducidades.py` |
-| Hito | Bot interactivo de Telegram, SQLite y extracción por foto (`bot_telegram_foto.py`, `bd_medicamentos.py`) | Completado | Menú, agenda, borrador por foto con Gemini y persistencia local en SQLite |
-| Issue / Pendiente | Enlace de video de demostración (2 min) en `README.md` | Pendiente | Agregar URL al terminar la grabación final tras la prueba en Actions |
+| Punto | Qué se revisó | Hallazgo | Sí/No | Dónde (archivo y línea) | Commit |
+| --- | --- | --- | --- | --- | --- |
+| a) Lógica repetida | Validación de lotes y lectura de CSV | Centralizada en `_validar_registro` y `_leer_csv_robusto` | Sí | `flujo/revisar_caducidades.py` (`_validar_registro`, `_leer_csv_robusto`) | `20e2ecd` |
+| b) Código o archivos sin usar | Carpeta `mision5/` y archivos en desuso | Eliminada carpeta `mision5/` sin uso | Sí | Raíz del repositorio (`mision5/`) | Pendiente |
+| c) Versiones | Workflow vs. `5-herramientas.md` | Alineadas versiones y dependencias | Sí | `.github/workflows/caducidades.yml`, `5-herramientas.md` | `8118de8` |
+| d) Páginas web/HTML | Todo el repositorio | No aplica en el proyecto | No | — | — |
+| e) Contraseñas o tokens | Código e historial de Git | Sin credenciales hardcodeadas | Sí | `flujo/revisar_caducidades.py` (`os.getenv`) | — |
