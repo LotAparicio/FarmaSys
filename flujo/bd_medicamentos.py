@@ -68,6 +68,7 @@ def guardar_medicamento(
     proveedor: str = "",
     origen_registro: str = "MANUAL",
     ruta_db: Path = RUTA_DB_DEFAULT,
+    sobrescribir: bool = False,
 ) -> int:
     inicializar_bd(ruta_db)
     producto = producto.strip()
@@ -80,6 +81,19 @@ def guardar_medicamento(
     ahora = datetime.now().isoformat(timespec="seconds")
 
     with conectar(ruta_db) as conn:
+        if not sobrescribir:
+            existente = conn.execute(
+                """
+                SELECT id FROM medicamentos
+                WHERE estado = 'ACTIVO'
+                  AND LOWER(TRIM(producto)) = LOWER(TRIM(?))
+                  AND LOWER(TRIM(lote)) = LOWER(TRIM(?))
+                """,
+                (producto, lote),
+            ).fetchone()
+            if existente:
+                raise ValueError(f"Producto y lote repetidos ({producto} / {lote})")
+
         conn.execute(
             """
             INSERT INTO medicamentos (

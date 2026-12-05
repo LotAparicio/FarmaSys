@@ -19,6 +19,8 @@ def _clasificar_lotes(registros_raw: list[dict], fecha_referencia: date, errores
         "errores": list(errores_previos or []),
     }
 
+    vistos: set[tuple[str, str]] = set()
+
     for item in registros_raw:
         producto = (item.get("producto") or "").strip()
         lote = (item.get("lote") or "").strip()
@@ -34,6 +36,9 @@ def _clasificar_lotes(registros_raw: list[dict], fecha_referencia: date, errores
         try:
             if not producto or not lote:
                 raise ValueError("Producto o lote vacío")
+            clave_duplicado = (producto.casefold(), lote.casefold())
+            if clave_duplicado in vistos:
+                raise ValueError(f"Producto y lote repetidos ({producto} / {lote})")
             fecha_cad = datetime.strptime(caducidad_txt, "%Y-%m-%d").date()
             cantidad = int(cantidad_txt)
             if cantidad < 0:
@@ -41,6 +46,8 @@ def _clasificar_lotes(registros_raw: list[dict], fecha_referencia: date, errores
         except ValueError as err:
             resultados["errores"].append(f"{fila_label}: {err}")
             continue
+
+        vistos.add(clave_duplicado)
 
         dias_restantes = (fecha_cad - fecha_referencia).days
         registro = {
@@ -69,9 +76,12 @@ def _clasificar_lotes(registros_raw: list[dict], fecha_referencia: date, errores
 
 
 def revisar_lotes(ruta_csv: Path, fecha_referencia: date, ruta_db: Path = RUTA_DB_DEFAULT) -> dict:
-    lotes_bd = obtener_lotes_activos(ruta_db)
-    if lotes_bd:
-        return _clasificar_lotes(lotes_bd, fecha_referencia)
+    if ruta_csv and ruta_csv.exists():
+        pass
+    else:
+        lotes_bd = obtener_lotes_activos(ruta_db)
+        if lotes_bd:
+            return _clasificar_lotes(lotes_bd, fecha_referencia)
 
     registros_csv = []
     errores_csv = []
