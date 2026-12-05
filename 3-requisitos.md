@@ -11,7 +11,7 @@
 
 ## Requisitos funcionales
 
-Los ejemplos usan como fecha de revisión el **01/12/2026**.
+Los ejemplos usan como fecha de revisión el **01/12/2026**. El aviso directo al proveedor queda fuera del alcance: el encargado recibe la lista de lotes a devolver.
 
 | ID | Requisito | Se cumple si… | Prioridad |
 | --- | --- | --- | --- |
@@ -19,9 +19,9 @@ Los ejemplos usan como fecha de revisión el **01/12/2026**.
 | RF2 | El sistema evalúa por separado cada lote, aunque varios sean del mismo producto (restricción del caso). | Con un producto con 3 lotes que caducan el 21/12/2026, 15/01/2027 y 01/04/2027, quedan en Devolución, Promoción y Sin acción. | Debe |
 | RF3 | El sistema aparta los registros con errores (sin producto o lote, fecha vacía o inválida, o producto y lote repetidos) y continúa con los demás. | Con 7 registros válidos, 1 sin lote, 1 con fecha 31/02/2027 y 1 que repite un válido, clasifica 7 y reporta 3 errores con su motivo. | Debe |
 | RF4 | El sistema marca para promoción los lotes con 31 a 60 días restantes. | Con caducidades 31/12/2026, 01/01/2027, 30/01/2027 y 31/01/2027, marca solo el 01/01/2027 y el 30/01/2027. | Debe |
-| RF5 | El sistema reporta a cada proveedor sus lotes con 0 a 30 días restantes para devolución. | Con 2 proveedores que tienen un lote cada uno con caducidad 31/12/2026, cada proveedor recibe un correo solo con su lote. | Debe |
+| RF5 | El sistema marca para devolución a proveedor los lotes con 0 a 30 días restantes y los lista en el reporte del encargado, quien hace la devolución. | Con caducidades 30/12/2026, 31/12/2026 y 01/01/2027, marca para devolución solo las dos primeras. | Debe |
 | RF6 | El sistema identifica los lotes vencidos para retirarlos de la venta. | Un lote con caducidad 30/11/2026 aparece como Vencido y no en Promoción ni en Devolución. | Debe |
-| RF7 | El sistema envía al encargado un reporte con los lotes vencidos, en devolución, en promoción y los registros con errores. | Al terminar la ejecución, el encargado recibe un correo cuyas cantidades por sección coinciden con los datos de prueba. | Debe |
+| RF7 | El sistema envía al encargado un reporte con los lotes vencidos, en devolución, en promoción y los registros con errores. | Al terminar la ejecución, el encargado recibe un mensaje (Telegram o correo) cuyas cantidades por sección coinciden con los datos de prueba. | Debe |
 
 ## Requisitos no funcionales
 
