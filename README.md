@@ -16,9 +16,9 @@
 1. **Cada mañana** GitHub Actions ejecuta el proceso en la nube, sin intervención de nadie.
 2. **Revisa cada lote** de `flujo/lotes.csv`, aunque un producto tenga varios, y aparta los registros con errores.
 3. **Clasifica** cada lote: vencido, devolución (0 a 30 días), promoción (31 a 60 días) o vigente.
-4. **Envía el reporte** al encargado por Telegram o correo.
+4. **Envía el reporte** al encargado por Telegram o correo, y permite interactuar con el bot de Telegram (menú, consulta de agenda y registro por foto respaldado en SQLite).
 
-**Stack:** Python 3.13.6 · GitHub Actions · Telegram
+**Stack:** Python 3.12 · GitHub Actions · Telegram Bot · SQLite · Gemini
 
 ## 📂 Documentación
 

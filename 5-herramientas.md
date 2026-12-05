@@ -29,33 +29,35 @@ Calificación de 1 a 5, multiplicada por el peso.
 
 ## 2. Ficha del stack
 
-Versiones fijadas en `.github/workflows/caducidades.yml`. No hay `requirements.txt` porque el script solo usa la librería estándar de Python.
+Versiones que usa el workflow `.github/workflows/caducidades.yml` y el código en `flujo/` (librería estándar de Python sin dependencias externas obligatorias; el bot usa Telegram Bot API y Gemini opcionalmente).
 
 | Pieza | Tipo | Versión exacta | Qué hace en mi proyecto | Qué otra opción descarté y por qué |
 | --- | --- | --- | --- | --- |
-| Python | Lenguaje de programación | 3.13.6 | Lee el CSV, valida, clasifica y arma el reporte | JavaScript: lo dominamos menos |
-| csv | Librería | Incluida en Python 3.13.6 | Lee `flujo/lotes.csv` | pandas: es una dependencia extra para una lectura sencilla |
-| datetime | Librería | Incluida en Python 3.13.6 | Convierte fechas y calcula los días restantes | pandas: no se necesita para restar fechas |
-| pathlib | Librería | Incluida en Python 3.13.6 | Arma la ruta del archivo de lotes | os.path: es menos claro |
-| os | Librería | Incluida en Python 3.13.6 | Lee los secretos y la fecha de prueba desde variables de entorno | Escribirlos en el código: expondría credenciales |
-| urllib | Librería | Incluida en Python 3.13.6 | Envía el reporte a la API de Telegram | requests: es una dependencia extra |
-| smtplib | Librería | Incluida en Python 3.13.6 | Envía el reporte por correo (opcional) | API de Gmail: requiere más configuración |
-| email | Librería | Incluida en Python 3.13.6 | Arma el asunto y el contenido del correo | Texto armado a mano: es fácil equivocar el formato |
-| GitHub Actions | Servicio o API | Ejecutor: PENDIENTE (ver "Current runner version" en una ejecución) | Inicia el proceso cada mañana y lo ejecuta en la nube | Make: sus créditos son limitados |
-| ubuntu-24.04 | Servicio o API | 24.04 | Máquina en la nube donde corre el script | ubuntu-latest: su versión cambia sin avisar |
-| actions/checkout | Librería | v7.0.1 | Copia el repositorio al ejecutor | Comandos de git a mano: más código que mantener |
-| actions/setup-python | Librería | v7.1.0 | Instala la versión fijada de Python | Python preinstalado: su versión puede cambiar |
-| Telegram Bot API | Servicio o API | PENDIENTE (ver core.telegram.org/bots/api) | Entrega el reporte al encargado; el bot solo envía | Correo como único canal: la lectura es más lenta |
+| Python | Lenguaje de programación | 3.12 (workflow) / 3.13.6 (local) | Lee el CSV, valida, clasifica y arma el reporte | JavaScript: lo dominamos menos |
+| csv | Librería | Incluida en Python 3.12 (workflow) / 3.13.6 (local) | Lee `flujo/lotes.csv` | pandas: es una dependencia extra para una lectura sencilla |
+| datetime | Librería | Incluida en Python 3.12 (workflow) / 3.13.6 (local) | Convierte fechas y calcula los días restantes | pandas: no se necesita para restar fechas |
+| pathlib | Librería | Incluida en Python 3.12 (workflow) / 3.13.6 (local) | Arma la ruta del archivo de lotes | os.path: es menos claro |
+| os | Librería | Incluida en Python 3.12 (workflow) / 3.13.6 (local) | Lee los secretos y la fecha de prueba desde variables de entorno | Escribirlos en el código: expondría credenciales |
+| urllib | Librería | Incluida en Python 3.12 (workflow) / 3.13.6 (local) | Envía el reporte a la API de Telegram | requests: es una dependencia extra |
+| smtplib | Librería | Incluida en Python 3.12 (workflow) / 3.13.6 (local) | Envía el reporte por correo (opcional) | API de Gmail: requiere más configuración |
+| email | Librería | Incluida en Python 3.12 (workflow) / 3.13.6 (local) | Arma el asunto y el contenido del correo | Texto armado a mano: es fácil equivocar el formato |
+| GitHub Actions | Servicio o API | Ejecutor GitHub Actions (runner en `ubuntu-latest`) | Inicia el proceso cada mañana y lo ejecuta en la nube | Make: sus créditos son limitados |
+| ubuntu-latest | Servicio o API | ubuntu-latest (workflow) | Máquina en la nube donde corre el script en GitHub Actions | Entorno local o Windows: depende de una máquina encendida |
+| actions/checkout | Librería | v4 | Copia el repositorio al ejecutor | Comandos de git a mano: más código que mantener |
+| actions/setup-python | Librería | v5 | Instala la versión fijada de Python | Python preinstalado: su versión puede cambiar |
+| Telegram Bot API | Servicio o API | Bot API actual (HTTPS) | Envía reportes y recibe comandos, botones y fotos del encargado (`bot_telegram_foto.py`) | Correo como único canal: la lectura es más lenta |
 | Gmail SMTP | Servicio o API | Sin número de versión (smtp.gmail.com, puerto 587 con STARTTLS) | Entrega el reporte por correo si hay secretos configurados | Solo Telegram: se deja el correo como respaldo |
 | YAML | Formato de datos | 1.2 | Describe el horario y los pasos del flujo | Configuración manual: GitHub Actions usa YAML |
 | CSV | Formato de datos | RFC 4180 | Guarda el inventario de lotes | Google Sheets: requiere credenciales |
 | Markdown | Formato de datos | GitHub Flavored Markdown | Documenta el proyecto | Word: no se lee igual en GitHub |
-| Mermaid | Formato de datos | PENDIENTE (ver versión en la vista previa de GitHub) | Dibuja los diagramas del proyecto | Imágenes: son más difíciles de actualizar |
+| Mermaid | Formato de datos | Integrado en GitHub Markdown | Dibuja los diagramas del proyecto | Imágenes: son más difíciles de actualizar |
+| sqlite3 | Librería | Incluida en la librería estándar de Python | Persistencia local en `farmasys.db` usada solo por el bot y registro de medicamentos | Archivo plano extra o servidor externo: innecesario para el bot |
+| Gemini API | Servicio o API | `gemini-2.5-flash` (configurable vía `GEMINI_VISION_MODEL`) | Extrae datos de fotos de medicamentos/etiquetas en el flujo del bot de Telegram | Captura manual sin apoyo visual: más lenta |
 
 ## 3. Decisiones de diseño
 
 | Decisión | Opciones | Elegimos | Consecuencia |
 | --- | --- | --- | --- |
-| Dónde guardar el inventario | CSV, Google Sheets, SQLite | CSV en el repositorio | No requiere credenciales y queda versionado; solo debe tener datos inventados y los cambios al inventario se suben con un commit |
-| Cómo avisar al encargado | Telegram, correo, ambos | Telegram, con correo opcional si hay secretos | El mensaje llega al instante; el bot solo envía y nunca recibe órdenes; el token va en GitHub Secrets y, sin secretos, el reporte solo queda en el registro de la ejecución |
+| Dónde guardar el inventario | CSV, Google Sheets, SQLite | CSV en el repositorio (`flujo/lotes.csv`) | No requiere credenciales y queda versionado; SQLite (`farmasys.db`) se usa solo para el bot y los cambios al CSV se suben con un commit |
+| Cómo avisar al encargado | Telegram, correo, ambos | Telegram, con correo opcional si hay secretos | El mensaje llega al instante; el bot envía alertas y recibe entradas/acciones (como menú, agenda y fotos), con el token en GitHub Secrets/entorno |
 | Con qué leer y calcular | Librería estándar, pandas | Librería estándar | No hay dependencias externas y las versiones quedan fijadas en el archivo del flujo; las validaciones se programan a mano |

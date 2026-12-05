@@ -29,7 +29,7 @@ flowchart TD
 
 | Paso | Qué hace | Manejo de excepciones / reglas | Requisito |
 | --- | --- | --- | --- |
-| **Disparador** | Inicia automáticamente cada mañana en `ubuntu-24.04` mediante `schedule` (`cron`) o de forma manual con `workflow_dispatch` | Permite pasar `fecha_referencia` opcional en pruebas sin tocar el código | RF1, RNF1 |
+| **Disparador** | Inicia automáticamente cada mañana en `ubuntu-latest` mediante `schedule` (`cron`) o de forma manual con `workflow_dispatch` | Permite pasar `fecha_referencia` opcional en pruebas sin tocar el código | RF1, RNF1 |
 | **1. Cargar inventario** | Lee los registros de `flujo/lotes.csv` usando codificación `utf-8-sig` y normalización de encabezados | Tolera archivos exportados desde Excel/Windows con BOM | RF1 |
 | **2. Tomar siguiente registro** | Evalúa fila por fila cada registro del inventario | Mantiene cada lote independiente aunque pertenezca al mismo producto | RF2 |
 | **3. Validar datos** | Verifica que `producto` y `lote` no estén vacíos, que `fecha_caducidad` cumpla `YYYY-MM-DD` y que `cantidad >= 0` y que el par producto-lote no se repita | Si un registro falla, lo anota en la sección de errores omitidos y continúa sin abortar | RF3 |
