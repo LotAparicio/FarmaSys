@@ -7,16 +7,74 @@ from datetime import date, datetime
 from email.message import EmailMessage
 from pathlib import Path
 
+from bd_medicamentos import RUTA_DB_DEFAULT, obtener_lotes_activos
 
-def revisar_lotes(ruta_csv: Path, fecha_referencia: date) -> dict:
+
+def _clasificar_lotes(registros_raw: list[dict], fecha_referencia: date, errores_previos: list[str] | None = None) -> dict:
     resultados = {
         "vencidos": [],
         "devolucion_30": [],
         "promocion_60": [],
         "vigentes": [],
-        "errores": [],
+        "errores": list(errores_previos or []),
     }
 
+    for item in registros_raw:
+        producto = (item.get("producto") or "").strip()
+        lote = (item.get("lote") or "").strip()
+        caducidad_txt = (item.get("fecha_caducidad") or "").strip()
+        cantidad_txt = str(item.get("cantidad", "")).strip()
+        principio_activo = (item.get("principio_activo") or "").strip()
+        presentacion = (item.get("presentacion") or "").strip()
+        proveedor = (item.get("proveedor") or "").strip()
+        codigo_barras = (item.get("codigo_barras") or "").strip()
+        origen = (item.get("origen_registro") or "").strip()
+        fila_label = item.get("fila_label") or f"{producto or 'SIN_PRODUCTO'} / {lote or 'SIN_LOTE'}"
+
+        try:
+            if not producto or not lote:
+                raise ValueError("Producto o lote vacío")
+            fecha_cad = datetime.strptime(caducidad_txt, "%Y-%m-%d").date()
+            cantidad = int(cantidad_txt)
+            if cantidad < 0:
+                raise ValueError("Cantidad negativa")
+        except ValueError as err:
+            resultados["errores"].append(f"{fila_label}: {err}")
+            continue
+
+        dias_restantes = (fecha_cad - fecha_referencia).days
+        registro = {
+            "producto": producto,
+            "lote": lote,
+            "fecha_caducidad": fecha_cad.isoformat(),
+            "cantidad": cantidad,
+            "dias_restantes": dias_restantes,
+            "principio_activo": principio_activo,
+            "presentacion": presentacion,
+            "proveedor": proveedor,
+            "codigo_barras": codigo_barras,
+            "origen_registro": origen,
+        }
+
+        if dias_restantes < 0:
+            resultados["vencidos"].append(registro)
+        elif dias_restantes <= 30:
+            resultados["devolucion_30"].append(registro)
+        elif dias_restantes <= 60:
+            resultados["promocion_60"].append(registro)
+        else:
+            resultados["vigentes"].append(registro)
+
+    return resultados
+
+
+def revisar_lotes(ruta_csv: Path, fecha_referencia: date, ruta_db: Path = RUTA_DB_DEFAULT) -> dict:
+    lotes_bd = obtener_lotes_activos(ruta_db)
+    if lotes_bd:
+        return _clasificar_lotes(lotes_bd, fecha_referencia)
+
+    registros_csv = []
+    errores_csv = []
     with ruta_csv.open(mode="r", encoding="utf-8-sig", newline="") as archivo:
         lector = csv.DictReader(archivo)
         for num_fila, fila in enumerate(lector, start=2):
@@ -32,35 +90,41 @@ def revisar_lotes(ruta_csv: Path, fecha_referencia: date) -> dict:
             try:
                 if not producto or not lote:
                     raise ValueError("Producto o lote vacío")
-                fecha_cad = datetime.strptime(caducidad_txt, "%Y-%m-%d").date()
+                datetime.strptime(caducidad_txt, "%Y-%m-%d")
                 cantidad = int(cantidad_txt)
                 if cantidad < 0:
                     raise ValueError("Cantidad negativa")
+                registros_csv.append(
+                    {
+                        "producto": producto,
+                        "lote": lote,
+                        "fecha_caducidad": caducidad_txt,
+                        "cantidad": cantidad,
+                        "principio_activo": fila_limpia.get("principio_activo", ""),
+                        "presentacion": fila_limpia.get("presentacion", ""),
+                        "proveedor": fila_limpia.get("proveedor", ""),
+                        "codigo_barras": fila_limpia.get("codigo_barras", ""),
+                        "origen_registro": "CSV",
+                        "fila_label": f"Fila {num_fila} ({producto or 'SIN_PRODUCTO'} / {lote or 'SIN_LOTE'})",
+                    }
+                )
             except ValueError as err:
-                resultados["errores"].append(
+                errores_csv.append(
                     f"Fila {num_fila} ({producto or 'SIN_PRODUCTO'} / {lote or 'SIN_LOTE'}): {err}"
                 )
-                continue
 
-            dias_restantes = (fecha_cad - fecha_referencia).days
-            registro = {
-                "producto": producto,
-                "lote": lote,
-                "fecha_caducidad": fecha_cad.isoformat(),
-                "cantidad": cantidad,
-                "dias_restantes": dias_restantes,
-            }
+    return _clasificar_lotes(registros_csv, fecha_referencia, errores_csv)
 
-            if dias_restantes < 0:
-                resultados["vencidos"].append(registro)
-            elif dias_restantes <= 30:
-                resultados["devolucion_30"].append(registro)
-            elif dias_restantes <= 60:
-                resultados["promocion_60"].append(registro)
-            else:
-                resultados["vigentes"].append(registro)
 
-    return resultados
+def _formatear_detalle_extra(item: dict) -> str:
+    extras = []
+    if item.get("presentacion"):
+        extras.append(item["presentacion"])
+    if item.get("proveedor"):
+        extras.append(f"Prov: {item['proveedor']}")
+    if item.get("codigo_barras"):
+        extras.append(f"CB: {item['codigo_barras']}")
+    return f" ({' | '.join(extras)})" if extras else ""
 
 
 def construir_reporte(resultados: dict, fecha_referencia: date) -> str:
@@ -71,29 +135,30 @@ def construir_reporte(resultados: dict, fecha_referencia: date) -> str:
     n_err = len(resultados["errores"])
 
     lineas = [
-        "🏥 *FARMA-SYS | Control Diario de Caducidades*",
+        "🏥 *FARMA-SYS | Agenda Diaria de Caducidades*",
         f"📅 *Fecha de revisión:* `{fecha_referencia.isoformat()}`",
-        "¡Hola! 👋 Aquí tienes el resumen de tu inventario para tomar decisiones rápido sin enredos.",
+        "¡Hola equipo! 👋 Aquí está el tablero del día para coordinar surtido, promociones y bajas sin enredos.",
         "",
-        "📋 *MENÚ RÁPIDO DE ACCIONES*",
+        "📋 *MENÚ RÁPIDO DE TAREAS DEL DÍA*",
         f"• *1️⃣ Devolver a proveedor (≤ 30 días):* {n_dev} lote(s)",
         f"• *2️⃣ Poner en promoción (31 a 60 días):* {n_promo} lote(s)",
         f"• *3️⃣ Retirar por vencimiento (< 0 días):* {n_venc} lote(s)",
         f"• *✅ Vigentes sin urgencia (> 60 días):* {n_vig} lote(s)",
     ]
     if n_err:
-        lineas.append(f"• *⚠️ Revisar datos en archivo CSV:* {n_err} fila(s)")
+        lineas.append(f"• *⚠️ Revisar datos con error:* {n_err} registro(s)")
 
     lineas.extend([
         "",
         "━━━━━━━━━━━━━━━━━━━━",
         f"*1️⃣ DEVOLUCIÓN A PROVEEDOR* ({n_dev})",
-        "_Tip: Coordina devolución o cambio antes de que se cumpla el plazo._",
+        "_Acción sugerida: aparta el lote y gestiona cambio o devolución antes de vencer._",
     ])
     if resultados["devolucion_30"]:
         for item in resultados["devolucion_30"]:
+            extra = _formatear_detalle_extra(item)
             lineas.append(
-                f"  • *{item['producto']}* — Lote `{item['lote']}`\n"
+                f"  • *{item['producto']}*{extra} — Lote `{item['lote']}`\n"
                 f"    Caduca: `{item['fecha_caducidad']}` (quedan *{item['dias_restantes']} días*) | Cant: *{item['cantidad']}*"
             )
     else:
@@ -103,12 +168,13 @@ def construir_reporte(resultados: dict, fecha_referencia: date) -> str:
         "",
         "━━━━━━━━━━━━━━━━━━━━",
         f"*2️⃣ MARCAR PARA PROMOCIÓN* ({n_promo})",
-        "_Tip: Ideal para impulsar salida en mostrador o descuentos controlados._",
+        "_Acción sugerida: prioriza su salida en mostrador o en ofertas controladas._",
     ])
     if resultados["promocion_60"]:
         for item in resultados["promocion_60"]:
+            extra = _formatear_detalle_extra(item)
             lineas.append(
-                f"  • *{item['producto']}* — Lote `{item['lote']}`\n"
+                f"  • *{item['producto']}*{extra} — Lote `{item['lote']}`\n"
                 f"    Caduca: `{item['fecha_caducidad']}` (quedan *{item['dias_restantes']} días*) | Cant: *{item['cantidad']}*"
             )
     else:
@@ -118,12 +184,13 @@ def construir_reporte(resultados: dict, fecha_referencia: date) -> str:
         "",
         "━━━━━━━━━━━━━━━━━━━━",
         f"*3️⃣ LOTES YA VENCIDOS* ({n_venc})",
-        "_Importante: Separa estos lotes de venta y sigue el protocolo de baja/merma._",
+        "_Acción obligatoria: retira del área de venta y registra la baja conforme a protocolo._",
     ])
     if resultados["vencidos"]:
         for item in resultados["vencidos"]:
+            extra = _formatear_detalle_extra(item)
             lineas.append(
-                f"  • *{item['producto']}* — Lote `{item['lote']}`\n"
+                f"  • *{item['producto']}*{extra} — Lote `{item['lote']}`\n"
                 f"    Caducó el `{item['fecha_caducidad']}` | Cant: *{item['cantidad']}*"
             )
     else:
@@ -133,8 +200,8 @@ def construir_reporte(resultados: dict, fecha_referencia: date) -> str:
         lineas.extend([
             "",
             "━━━━━━━━━━━━━━━━━━━━",
-            f"*⚠️ FILAS CON ERROR OMITIDAS* ({n_err})",
-            "_No te preocupes, el resto sí se revisó. Solo corrige estas fechas/datos en `lotes.csv` (usa formato AAAA-MM-DD):_",
+            f"*⚠️ REGISTROS CON ERROR OMITIDOS* ({n_err})",
+            "_El resto de lotes sí se revisó. Corrige estos datos (fecha en formato AAAA-MM-DD):_",
         ])
         for err in resultados["errores"]:
             lineas.append(f"  • `{err}`")
@@ -142,11 +209,11 @@ def construir_reporte(resultados: dict, fecha_referencia: date) -> str:
     lineas.extend([
         "",
         "━━━━━━━━━━━━━━━━━━━━",
-        "💡 *Guía rápida para quien usa esto por primera vez:*",
-        "• *Caduca en ≤ 30 días:* avisa a compras/proveedor para trámite de devolución.",
-        "• *Caduca en 31–60 días:* da prioridad de rotación para evitar que se quede.",
-        "• *Ya vencido:* sácalo de existencia activa para no dispensarlo.",
-        "• *¿Dudas con el sistema?* Revisa el archivo `README.md` del proyecto.",
+        "💡 *Guía rápida para el equipo:*",
+        "• *≤ 30 días:* trámite con proveedor o cambio antes del límite.",
+        "• *31–60 días:* rotación prioritaria para evitar merma.",
+        "• *Ya vencido:* fuera de existencia activa de inmediato.",
+        "• *Alta de lotes:* se guardan en la base `farmasys.db` (y a futuro podrás registrar también por foto).",
     ])
 
     return "\n".join(lineas)
@@ -184,7 +251,7 @@ def enviar_correo(reporte: str, fecha_referencia: date) -> bool:
         return False
 
     msg = EmailMessage()
-    msg["Subject"] = f"FarmaSys - Reporte diario de caducidades ({fecha_referencia.isoformat()})"
+    msg["Subject"] = f"FarmaSys - Agenda diaria de caducidades ({fecha_referencia.isoformat()})"
     msg["From"] = user
     msg["To"] = destinatario
     msg.set_content(reporte)
@@ -200,10 +267,11 @@ def enviar_correo(reporte: str, fecha_referencia: date) -> bool:
 def main() -> None:
     base_dir = Path(__file__).resolve().parent
     ruta_csv = Path(os.getenv("RUTA_LOTES", base_dir / "lotes.csv"))
+    ruta_db = Path(os.getenv("RUTA_DB", base_dir / "farmasys.db"))
     fecha_env = os.getenv("FECHA_REFERENCIA", "").strip()
     hoy = datetime.strptime(fecha_env, "%Y-%m-%d").date() if fecha_env else date.today()
 
-    resultados = revisar_lotes(ruta_csv, hoy)
+    resultados = revisar_lotes(ruta_csv, hoy, ruta_db)
     reporte = construir_reporte(resultados, hoy)
     print(reporte)
 
