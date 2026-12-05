@@ -14,12 +14,10 @@ flowchart LR
         CU2([CU2 Leer el inventario])
         CU3([CU3 Validar registros])
         CU4([CU4 Clasificar lotes])
-        CU5([CU5 Avisar devoluciones])
-        CU6([CU6 Enviar el reporte])
+        CU5([CU5 Enviar el reporte])
     end
 
-    GM["«sistema externo»<br/>Gmail"]
-    PR["«persona»<br/>Proveedor"]
+    GM["«sistema externo»<br/>Telegram o correo"]
     EN["«persona»<br/>Encargado de farmacia"]
 
     GA --- CU1
@@ -27,12 +25,9 @@ flowchart LR
     CU1 -. incluye .-> CU2
     CU1 -. incluye .-> CU3
     CU1 -. incluye .-> CU4
-    CU1 -. incluye .-> CU6
-    CU5 -. extiende .-> CU1
+    CU1 -. incluye .-> CU5
     CU5 --- GM
-    CU6 --- GM
-    CU5 --- PR
-    CU6 --- EN
+    CU5 --- EN
 ```
 
 ## 2. Diagrama de clases
@@ -56,8 +51,7 @@ classDiagram
         +str producto
         +str numero
         +date caducidad
-        +str proveedor
-        +str correo_proveedor
+        +int cantidad
         +dias_restantes(fecha) int
         +clasificar(fecha) str
     }
@@ -110,9 +104,9 @@ Los pasos corresponden al diagrama de `6-flujo.md`.
 | RF2 | CU4 | Lote, EvaluadorCaducidades | 2. Tomar el siguiente registro, 5. Clasificar lote |
 | RF3 | CU3 | Validador, ErrorRegistro | 3. Validar datos |
 | RF4 | CU4 | Lote, EvaluadorCaducidades, Reporte | 4. Calcular días restantes, 5. Clasificar lote |
-| RF5 | CU4, CU6 | Lote, EvaluadorCaducidades, Reporte, Notificador | 5. Clasificar lote, 6. Construir reporte, 7. Enviar reporte |
+| RF5 | CU4, CU5 | Lote, EvaluadorCaducidades, Reporte, Notificador | 5. Clasificar lote, 6. Construir reporte, 7. Enviar reporte |
 | RF6 | CU4 | Lote, EvaluadorCaducidades, Reporte | 5. Clasificar lote, 6. Construir reporte |
-| RF7 | CU6 | Reporte, Notificador | 6. Construir reporte, 7. Enviar reporte |
+| RF7 | CU5 | Reporte, Notificador | 6. Construir reporte, 7. Enviar reporte |
 | RNF1 | CU1 | Revision | Disparador |
-| RNF2 | CU6 | Notificador | 6 y 7. Enviar reporte |
+| RNF2 | CU5 | Notificador | 6 y 7. Enviar reporte |
 | RNF3 | CU1 | Revision | Del disparador al paso 7 |
