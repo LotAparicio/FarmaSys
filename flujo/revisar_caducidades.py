@@ -75,6 +75,77 @@ def _clasificar_lotes(registros_raw: list[dict], fecha_referencia: date, errores
     return resultados
 
 
+def _leer_csv_robusto(ruta_csv: Path) -> tuple[list[dict], list[str]]:
+    raw_bytes = ruta_csv.read_bytes()
+    texto = None
+    for enc in ("utf-8-sig", "utf-8", "cp1252", "latin-1"):
+        try:
+            texto = raw_bytes.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    if texto is None:
+        texto = raw_bytes.decode("utf-8", errors="replace")
+
+    lineas_no_vacias = [ln for ln in texto.splitlines() if ln.strip()]
+    if not lineas_no_vacias:
+        return [], []
+
+    primera = lineas_no_vacias[0]
+    delimitador = ";" if primera.count(";") > primera.count(",") else ","
+
+    lector = csv.DictReader(lineas_no_vacias, delimiter=delimitador)
+    registros_csv = []
+    errores_csv = []
+
+    for num_fila, fila in enumerate(lector, start=2):
+        extras = fila.pop(None, None)
+        fila_limpia = {}
+        for k, v in fila.items():
+            clave = (k or "").strip().lower()
+            if not clave:
+                continue
+            if isinstance(v, list):
+                val = " | ".join(str(x).strip() for x in v if str(x).strip())
+            else:
+                val = (v or "").strip()
+            fila_limpia[clave] = val
+
+        producto = fila_limpia.get("producto", "")
+        lote = fila_limpia.get("lote", "")
+        caducidad_txt = fila_limpia.get("fecha_caducidad", "")
+        cantidad_txt = fila_limpia.get("cantidad", "")
+        etiqueta = f"Fila {num_fila} ({producto or 'SIN_PRODUCTO'} / {lote or 'SIN_LOTE'})"
+
+        try:
+            if extras:
+                raise ValueError(f"Columnas o comas extra en la fila ({', '.join(str(x).strip() for x in extras)})")
+            if not producto or not lote:
+                raise ValueError("Producto o lote vacío")
+            datetime.strptime(caducidad_txt, "%Y-%m-%d")
+            cantidad = int(cantidad_txt)
+            if cantidad < 0:
+                raise ValueError("Cantidad negativa")
+            registros_csv.append(
+                {
+                    "producto": producto,
+                    "lote": lote,
+                    "fecha_caducidad": caducidad_txt,
+                    "cantidad": cantidad,
+                    "principio_activo": fila_limpia.get("principio_activo", ""),
+                    "presentacion": fila_limpia.get("presentacion", ""),
+                    "proveedor": fila_limpia.get("proveedor", ""),
+                    "codigo_barras": fila_limpia.get("codigo_barras", ""),
+                    "origen_registro": "CSV",
+                    "fila_label": etiqueta,
+                }
+            )
+        except ValueError as err:
+            errores_csv.append(f"{etiqueta}: {err}")
+
+    return registros_csv, errores_csv
+
+
 def revisar_lotes(ruta_csv: Path, fecha_referencia: date, ruta_db: Path = RUTA_DB_DEFAULT) -> dict:
     if not ruta_csv or not ruta_csv.exists():
         lotes_bd = obtener_lotes_activos(ruta_db)
@@ -86,46 +157,7 @@ def revisar_lotes(ruta_csv: Path, fecha_referencia: date, ruta_db: Path = RUTA_D
             [f"No se encontró el archivo de inventario '{ruta_csv}' ni hay lotes activos en '{ruta_db}'."],
         )
 
-    registros_csv = []
-    errores_csv = []
-    with ruta_csv.open(mode="r", encoding="utf-8-sig", newline="") as archivo:
-        lector = csv.DictReader(archivo)
-        for num_fila, fila in enumerate(lector, start=2):
-            fila_limpia = {
-                (k or "").strip().lower(): (v or "").strip()
-                for k, v in fila.items()
-            }
-            producto = fila_limpia.get("producto", "")
-            lote = fila_limpia.get("lote", "")
-            caducidad_txt = fila_limpia.get("fecha_caducidad", "")
-            cantidad_txt = fila_limpia.get("cantidad", "")
-
-            try:
-                if not producto or not lote:
-                    raise ValueError("Producto o lote vacío")
-                datetime.strptime(caducidad_txt, "%Y-%m-%d")
-                cantidad = int(cantidad_txt)
-                if cantidad < 0:
-                    raise ValueError("Cantidad negativa")
-                registros_csv.append(
-                    {
-                        "producto": producto,
-                        "lote": lote,
-                        "fecha_caducidad": caducidad_txt,
-                        "cantidad": cantidad,
-                        "principio_activo": fila_limpia.get("principio_activo", ""),
-                        "presentacion": fila_limpia.get("presentacion", ""),
-                        "proveedor": fila_limpia.get("proveedor", ""),
-                        "codigo_barras": fila_limpia.get("codigo_barras", ""),
-                        "origen_registro": "CSV",
-                        "fila_label": f"Fila {num_fila} ({producto or 'SIN_PRODUCTO'} / {lote or 'SIN_LOTE'})",
-                    }
-                )
-            except ValueError as err:
-                errores_csv.append(
-                    f"Fila {num_fila} ({producto or 'SIN_PRODUCTO'} / {lote or 'SIN_LOTE'}): {err}"
-                )
-
+    registros_csv, errores_csv = _leer_csv_robusto(ruta_csv)
     return _clasificar_lotes(registros_csv, fecha_referencia, errores_csv)
 
 
@@ -232,14 +264,38 @@ def construir_reporte(resultados: dict, fecha_referencia: date) -> str:
     return "\n".join(lineas)
 
 
-def enviar_telegram(reporte: str) -> bool:
-    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
-    if not token or not chat_id:
-        return False
+def _fragmentar_mensaje(texto: str, limite: int = 3800) -> list[str]:
+    if len(texto) <= limite:
+        return [texto]
+    partes: list[str] = []
+    actual: list[str] = []
+    largo_actual = 0
 
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-    payload = {"chat_id": chat_id, "text": reporte, "parse_mode": "Markdown"}
+    for linea in texto.splitlines(keepends=True):
+        if len(linea) > limite:
+            if actual:
+                partes.append("".join(actual))
+                actual = []
+                largo_actual = 0
+            for idx in range(0, len(linea), limite):
+                partes.append(linea[idx : idx + limite])
+            continue
+
+        if largo_actual + len(linea) > limite and actual:
+            partes.append("".join(actual))
+            actual = [linea]
+            largo_actual = len(linea)
+        else:
+            actual.append(linea)
+            largo_actual += len(linea)
+
+    if actual:
+        partes.append("".join(actual))
+    return partes
+
+
+def _enviar_parte_telegram(url: str, chat_id: str, parte: str) -> bool:
+    payload = {"chat_id": chat_id, "text": parte, "parse_mode": "Markdown"}
     data = urllib.parse.urlencode(payload).encode("utf-8")
     req = urllib.request.Request(url, data=data, method="POST")
     try:
@@ -247,17 +303,33 @@ def enviar_telegram(reporte: str) -> bool:
             return 200 <= resp.status < 300
     except urllib.error.HTTPError:
         try:
-            payload_plano = {"chat_id": chat_id, "text": reporte}
+            payload_plano = {"chat_id": chat_id, "text": parte}
             data_plano = urllib.parse.urlencode(payload_plano).encode("utf-8")
             req_plano = urllib.request.Request(url, data=data_plano, method="POST")
             with urllib.request.urlopen(req_plano, timeout=15) as resp:
                 return 200 <= resp.status < 300
         except (urllib.error.URLError, TimeoutError, OSError) as err:
-            print(f"[AVISO] Error enviando a Telegram (texto plano): {err}")
+            print(f"[AVISO] Error enviando parte a Telegram (texto plano): {err}")
             return False
     except (urllib.error.URLError, TimeoutError, OSError) as err:
-        print(f"[AVISO] Error enviando a Telegram: {err}")
+        print(f"[AVISO] Error enviando parte a Telegram: {err}")
         return False
+
+
+def enviar_telegram(reporte: str) -> bool:
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        return False
+
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    partes = _fragmentar_mensaje(reporte, limite=3800)
+    exito_total = True
+    for idx, parte in enumerate(partes, start=1):
+        encabezado = f"*(Parte {idx}/{len(partes)})*\n" if len(partes) > 1 else ""
+        if not _enviar_parte_telegram(url, chat_id, encabezado + parte):
+            exito_total = False
+    return exito_total
 
 
 def enviar_correo(reporte: str, fecha_referencia: date) -> bool:
