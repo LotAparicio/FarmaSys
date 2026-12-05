@@ -1,2 +1,6 @@
 ﻿
 flujo/tmp_fotos/
+
+__pycache__/
+flujo/__pycache__/
+*.zip
