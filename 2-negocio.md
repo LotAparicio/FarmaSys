@@ -13,12 +13,12 @@ La farmacia vende medicamentos y productos de cuidado personal al público. Cada
 | **Fuentes de ingreso** | Venta de productos y recuperación de dinero por devoluciones o notas de crédito del proveedor. |
 | **Recursos clave** | Inventario, registro de lotes con su caducidad, personal de la farmacia y flujo automatizado en la nube. |
 | **Actividades clave** | Registrar cada lote al recibirlo, vender, revisar caducidades cada mañana, aplicar promociones (60 días), gestionar devoluciones (30 días) y enviar el reporte al encargado. |
-| **Socios clave** | Distribuidores y laboratorios (políticas de devolución o canje) y servicio de correo para los avisos. |
+| **Socios clave** | Distribuidores y laboratorios (políticas de devolución o canje) y Telegram o correo para enviar el reporte. |
 | **Estructura de costos** | Compra de medicamentos, merma por caducidad, sueldos, gastos del local y operación del flujo automatizado (plan gratuito). |
 
 ## Valor de la automatización
 
-El sistema revisa cada mañana todos los lotes, marca para promoción los que vencen en 60 días, reporta al proveedor los que vencen en 30 días y envía el reporte al encargado. Así se reduce la merma y el riesgo de vender productos caducados.
+El sistema revisa cada mañana todos los lotes, marca para promoción los que vencen en 60 días, señala en el reporte los que vencen en 30 días para devolverlos al proveedor y envía el reporte al encargado. Así se reduce la merma y el riesgo de vender productos caducados.
 
 ## Ahorro estimado
 
