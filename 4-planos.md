@@ -53,7 +53,6 @@ classDiagram
         +date caducidad
         +int cantidad
         +dias_restantes(fecha) int
-        +clasificar(fecha) str
     }
     class EvaluadorCaducidades {
         +int umbral_promocion = 60
@@ -80,6 +79,8 @@ classDiagram
         -str contrasena
         +avisar_encargado(reporte) None
         -enviar(destinatario, asunto, texto) None
+        +str token
+        +str chat_id
     }
 
     Revision --> Inventario : lee con
