@@ -29,7 +29,7 @@ Calificación de 1 a 5, multiplicada por el peso.
 
 ## 2. Ficha del stack
 
-Versiones que usa el workflow `.github/workflows/caducidades.yml` (runner `ubuntu-24.04`, Python 3.12.16 fijado en `actions/setup-python`) y el código en `flujo/` (solo librería estándar de Python, sin dependencias externas). El bot de Telegram **solo envía avisos**: se retiraron el bot interactivo de fotos, Gemini y SQLite porque no forman parte del proceso del caso.
+Versiones que usa el workflow `.github/workflows/caducidades.yml` (runner `ubuntu-24.04`, Python 3.12.16 fijado en `actions/setup-python`) y el código en `flujo/` (solo librería estándar de Python, sin dependencias externas; ver `requirements.txt`). El bot de Telegram **solo envía avisos**: se retiraron el bot interactivo de fotos, Gemini y SQLite porque no forman parte del proceso del caso.
 
 | Pieza | Tipo | Versión exacta | Qué hace en mi proyecto | Qué otra opción descarté y por qué |
 | --- | --- | --- | --- | --- |
@@ -54,6 +54,7 @@ Versiones que usa el workflow `.github/workflows/caducidades.yml` (runner `ubunt
 | CSV | Formato de datos | RFC 4180 | Guarda el inventario de lotes | Google Sheets: requiere credenciales |
 | Markdown | Formato de datos | GitHub Flavored Markdown | Documenta el proyecto | Word: no se lee igual en GitHub |
 | Mermaid | Formato de datos | Integrado en GitHub Markdown | Dibuja los diagramas del proyecto | Imágenes: son más difíciles de actualizar |
+| requirements.txt | Archivo | — | Deja constancia de que no hay dependencias externas (solo librería estándar) | Lista de paquetes con pip: no hay ninguno que instalar |
 
 ## 3. Decisiones de diseño
 
