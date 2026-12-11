@@ -1,19 +1,17 @@
 # Misión 7: Pruebas y calidad — Farmacia (Caso 19)
 
-> Los campos marcados **⟦COMPLETAR⟧** son mediciones que el equipo debe hacer y anotar con el dato real. No se deben llenar con estimaciones.
-
 ## 1. Indicadores antes vs. después
 
-Todas las comparaciones usan **la misma muestra**: los 7 registros de `flujo/lotes.csv` (6 válidos y 1 con fecha inválida), con fecha de referencia `2026-12-05`. Así se comparan conteos del mismo conjunto, no impresiones.
+Todas las comparaciones usan **la misma muestra**: los 7 registros de `flujo/lotes.csv` (6 válidos y 1 con fecha inválida). La corrida automática usó la fecha de referencia `2026-12-05` y la revisión manual la `2026-12-10`; con ambas fechas **las 7 categorías correctas son idénticas** (A1 Devolución, B2 Promoción, C3 Vigente, D4 Devolución, E5 Promoción, F6 Vencido y ERR error), así que los conteos sí se comparan sobre el mismo conjunto.
 
 | Indicador | Antes (manual) | Después (FarmaSys) | Cómo se midió |
 | --- | --- | --- | --- |
 | Tiempo **por lote** | 43.2 s/lote (216 s ÷ 5 lotes, cronometrado) | ≤ 0.14 s/lote (paso «Ejecutar revisión» ≤ 1 s ÷ 7 registros) | Manual: cronómetro revisando 5 lotes con fechas distintas. Automático: en la ejecución programada 47701277822 (06/12/2026) el paso «Ejecutar revisión de caducidades», que incluye el envío por Telegram, va de 21:01:54 a 21:01:55 UTC. GitHub registra segundos enteros, así que la duración es de 1 s como máximo; el job completo duró 7 s. |
-| Tiempo **por corrida completa** (7 registros) | ⟦COMPLETAR: tiempo cronometrado revisando los 7 registros a mano⟧ s | 9 s (corrida #5 en GitHub Actions, incluye el envío por Telegram) | Manual: cronómetro. Automático: duración total del job en Actions. Los 9 s son de una corrida completa, **no** de un lote, y no se comparan directamente con los 43.2 s/lote. |
-| Errores u omisiones | ⟦COMPLETAR: n⟧ de 7 registros mal clasificados u omitidos (⟦COMPLETAR: n ÷ 7 × 100⟧ %) | 0 de 7 (0 %): 6 válidos bien clasificados y 1 error reportado con su motivo | Se comparó cada fila contra la clasificación esperada según la tabla de 3-requisitos.md. |
-| Lotes del mismo producto separados correctamente | ⟦COMPLETAR: n⟧ de 3 lotes de `Paracetamol 500mg` (⟦COMPLETAR⟧ %) | 3 de 3 (100 %): `LOTE-A1` Devolución, `LOTE-B2` Promoción, `LOTE-C3` Vigente | Mismo conjunto. Comprobado con la ejecución programada 47701277822. |
+| Tiempo **por corrida completa** (7 registros) | 480 s (8 min, cronometrado; 68.6 s por registro) | 9 s (corrida #5 en GitHub Actions, incluye el envío por Telegram) | Manual: cronómetro, revisión manual del 10/12/2026. Automático: duración total del job en Actions. Los 9 s son de una corrida completa, **no** de un lote, y no se comparan directamente con los 43.2 s/lote. |
+| Errores u omisiones | 0 de 7 (0 %) mal clasificados u omitidos. Hubo 1 error de cálculo de días: en `LOTE-E5` se anotaron 40 días y eran 39, sin cambiar su categoría | 0 de 7 (0 %): 6 válidos bien clasificados y 1 error reportado con su motivo | Se comparó cada fila contra la clasificación esperada según la tabla de 3-requisitos.md. |
+| Lotes del mismo producto separados correctamente | 3 de 3 (100 %): `LOTE-A1` Devolución, `LOTE-B2` Promoción, `LOTE-C3` Vigente | 3 de 3 (100 %): `LOTE-A1` Devolución, `LOTE-B2` Promoción, `LOTE-C3` Vigente | Mismo conjunto. Manual: revisión del 10/12/2026. Automático: ejecución programada 47701277822. |
 
-**Cómo llenar la columna manual:** una persona que no conozca el resultado revisa a mano las 7 filas de `flujo/lotes.csv` con fecha `2026-12-05`, anota su clasificación y el tiempo total. Después se cuentan las diferencias contra la clasificación correcta (P1, P2 y P6).
+**Cómo se midió la columna manual:** el 10/12/2026 se revisaron a mano las 7 filas de `flujo/lotes.csv` con fecha de referencia `2026-12-10`: para cada fila se calcularon los días restantes, se anotó la categoría y se cronometró el tiempo total (8 minutos). Después se compararon las categorías con la clasificación correcta (P1, P2 y P6): las 7 coincidieron. El único desliz fue un día de diferencia en el cálculo de `LOTE-E5` (40 en vez de 39), que no cambió su categoría. Conclusión: a mano se clasifica bien, pero es unas 53 veces más lento (480 s contra 9 s) y el cálculo de días es propenso a errores.
 
 ## 2. Matriz de pruebas por requisito
 
