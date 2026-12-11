@@ -1,15 +1,19 @@
-﻿import csv
+import csv
 import re
+import sys
 import unicodedata
 import os
 import smtplib
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, datetime
 from email.message import EmailMessage
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from bd_medicamentos import RUTA_DB_DEFAULT, obtener_lotes_activos
+ZONA_HORARIA = "America/Mexico_City"
+SIN_PROVEEDOR = "Sin proveedor asignado"
 
 
 def _normalizar_encabezado(clave: str | None) -> str:
@@ -200,19 +204,57 @@ def _leer_csv_robusto(ruta_csv: Path) -> tuple[list[dict], list[str]]:
     return registros_csv, errores_csv
 
 
-def revisar_lotes(ruta_csv: Path, fecha_referencia: date, ruta_db: Path = RUTA_DB_DEFAULT) -> dict:
+def revisar_lotes(ruta_csv: Path, fecha_referencia: date) -> dict:
+    """Única fuente de datos: el inventario CSV del repositorio (flujo/lotes.csv)."""
     if not ruta_csv or not ruta_csv.exists():
-        lotes_bd = obtener_lotes_activos(ruta_db)
-        if lotes_bd:
-            return _clasificar_lotes(lotes_bd, fecha_referencia)
-        return _clasificar_lotes(
+        resultados = _clasificar_lotes(
             [],
             fecha_referencia,
-            [f"No se encontró el archivo de inventario '{ruta_csv}' ni hay lotes activos en '{ruta_db}'."],
+            [f"No se encontró el archivo de inventario '{ruta_csv}'."],
         )
+        resultados["inventario_encontrado"] = False
+        return resultados
 
     registros_csv, errores_csv = _leer_csv_robusto(ruta_csv)
-    return _clasificar_lotes(registros_csv, fecha_referencia, errores_csv)
+    inventario_con_datos = bool(registros_csv or errores_csv)
+    if not inventario_con_datos:
+        errores_csv = [f"El archivo de inventario '{ruta_csv.name}' está vacío: no tiene lotes que revisar."]
+    resultados = _clasificar_lotes(registros_csv, fecha_referencia, errores_csv)
+    resultados["inventario_encontrado"] = inventario_con_datos
+    return resultados
+
+
+def agrupar_devoluciones_por_proveedor(resultados: dict) -> dict[str, list[dict]]:
+    """Junta los lotes de devolución (0 a 30 días) por proveedor."""
+    grupos: dict[str, list[dict]] = {}
+    for item in resultados["devolucion_30"]:
+        proveedor = item.get("proveedor") or SIN_PROVEEDOR
+        grupos.setdefault(proveedor, []).append(item)
+    return grupos
+
+
+def construir_reporte_proveedor(proveedor: str, lotes: list[dict], fecha_referencia: date) -> str:
+    """Mensaje para UN proveedor: solo incluye sus propios lotes a devolver."""
+    total_piezas = sum(item["cantidad"] for item in lotes)
+    lineas = [
+        "📦 *FARMA-SYS | Aviso de devolución a proveedor*",
+        f"*Para:* {proveedor} (contacto de prueba)",
+        f"📅 *Fecha de revisión:* `{fecha_referencia.isoformat()}`",
+        "",
+        f"La farmacia tiene *{len(lotes)} lote(s)* ({total_piezas} piezas) de su surtido que caducan en 30 días o menos "
+        "y solicita su devolución o cambio:",
+        "",
+    ]
+    for item in lotes:
+        lineas.append(
+            f"  • *{item['producto']}* — Lote `{item['lote']}`\n"
+            f"    Caduca: `{item['fecha_caducidad']}` (quedan *{item['dias_restantes']} días*) | Cant: *{item['cantidad']}*"
+        )
+    lineas.extend([
+        "",
+        "_Mensaje automático de FarmaSys. Por favor confirme la recolección con el encargado de la farmacia._",
+    ])
+    return "\n".join(lineas)
 
 
 def _formatear_detalle_extra(item: dict) -> str:
@@ -226,7 +268,7 @@ def _formatear_detalle_extra(item: dict) -> str:
     return f" ({' | '.join(extras)})" if extras else ""
 
 
-def construir_reporte(resultados: dict, fecha_referencia: date) -> str:
+def construir_reporte(resultados: dict, fecha_referencia: date, avisos_proveedor: dict | None = None) -> str:
     n_dev = len(resultados["devolucion_30"])
     n_promo = len(resultados["promocion_60"])
     n_venc = len(resultados["vencidos"])
@@ -251,7 +293,7 @@ def construir_reporte(resultados: dict, fecha_referencia: date) -> str:
         "",
         "━━━━━━━━━━━━━━━━━━━━",
         f"*1️⃣ DEVOLUCIÓN A PROVEEDOR* ({n_dev})",
-        "_Acción sugerida: aparta el lote y gestiona cambio o devolución antes de vencer._",
+        "_Acción sugerida: aparta el lote; cada proveedor recibe su propio aviso de devolución._",
     ])
     if resultados["devolucion_30"]:
         for item in resultados["devolucion_30"]:
@@ -295,6 +337,23 @@ def construir_reporte(resultados: dict, fecha_referencia: date) -> str:
     else:
         lineas.append("  _¡Ningún lote vencido! Todo en orden por ese lado._")
 
+    if avisos_proveedor:
+        lineas.extend([
+            "",
+            "━━━━━━━━━━━━━━━━━━━━",
+            "*📨 AVISOS DE DEVOLUCIÓN A PROVEEDORES*",
+        ])
+        for proveedor, estado in avisos_proveedor.items():
+            if proveedor == SIN_PROVEEDOR:
+                lineas.append(
+                    f"  • ⚠️ *{estado['lotes']} lote(s) sin proveedor en el inventario:* no se pudo avisar; "
+                    "agrega la columna `proveedor` en `flujo/lotes.csv`."
+                )
+            elif estado["enviado"]:
+                lineas.append(f"  • ✅ *{proveedor}:* aviso enviado ({estado['lotes']} lote(s))")
+            else:
+                lineas.append(f"  • ❌ *{proveedor}:* el aviso NO se pudo enviar ({estado['lotes']} lote(s))")
+
     if resultados["errores"]:
         lineas.extend([
             "",
@@ -309,10 +368,10 @@ def construir_reporte(resultados: dict, fecha_referencia: date) -> str:
         "",
         "━━━━━━━━━━━━━━━━━━━━",
         "💡 *Guía rápida para el equipo:*",
-        "• *≤ 30 días:* trámite con proveedor o cambio antes del límite.",
+        "• *≤ 30 días:* cada proveedor recibe su aviso automático (ver sección 📨); aparta el lote para su recolección.",
         "• *31–60 días:* rotación prioritaria para evitar merma.",
         "• *Ya vencido:* fuera de existencia activa de inmediato.",
-        "• *Alta de lotes:* se guardan en la base `farmasys.db` (y a futuro podrás registrar también por foto).",
+        "• *Alta de lotes:* agrega la fila en `flujo/lotes.csv` (con su proveedor) y súbela con un commit; aparece en el reporte siguiente.",
     ])
 
     return "\n".join(lineas)
@@ -370,9 +429,11 @@ def _enviar_parte_telegram(url: str, chat_id: str, parte: str) -> bool:
         return False
 
 
-def enviar_telegram(reporte: str) -> bool:
+def enviar_telegram(reporte: str, chat_id: str | None = None) -> bool:
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    if chat_id is None:
+        chat_id = os.getenv("TELEGRAM_CHAT_ID", "")
+    chat_id = chat_id.strip()
     if not token or not chat_id:
         return False
 
@@ -386,18 +447,18 @@ def enviar_telegram(reporte: str) -> bool:
     return exito_total
 
 
-def enviar_correo(reporte: str, fecha_referencia: date) -> bool:
+def enviar_correo(reporte: str, asunto: str, destinatario: str) -> bool:
     host = os.getenv("SMTP_HOST", "").strip()
     port_raw = os.getenv("SMTP_PORT", "587").strip()
     user = os.getenv("SMTP_USER", "").strip()
     password = os.getenv("SMTP_PASS", "").strip()
-    destinatario = os.getenv("REPORTE_EMAIL_TO", "").strip()
+    destinatario = (destinatario or "").strip()
 
     if not all([host, user, password, destinatario]):
         return False
 
     msg = EmailMessage()
-    msg["Subject"] = f"FarmaSys - Agenda diaria de caducidades ({fecha_referencia.isoformat()})"
+    msg["Subject"] = asunto
     msg["From"] = user
     msg["To"] = destinatario
     msg.set_content(reporte)
@@ -419,30 +480,78 @@ def enviar_correo(reporte: str, fecha_referencia: date) -> bool:
         return False
 
 
-def main() -> None:
+def _fecha_de_hoy() -> date:
+    """Fecha local de la farmacia (México), no la del servidor de GitHub (UTC)."""
+    try:
+        return datetime.now(ZoneInfo(ZONA_HORARIA)).date()
+    except ZoneInfoNotFoundError:
+        return date.today()
+
+
+def avisar_proveedores(grupos: dict[str, list[dict]], fecha_referencia: date) -> dict:
+    """Envía a cada proveedor solo sus lotes. Devuelve el estado real de cada envío."""
+    # Contactos de PRUEBA (ficticios): se leen de GitHub Secrets, nunca del código ni del CSV.
+    # Si no existe un chat propio para proveedores, se usa el chat de prueba del encargado.
+    chat_proveedor = os.getenv("TELEGRAM_CHAT_PROVEEDOR", "").strip() or os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    correo_proveedor = os.getenv("CORREO_PROVEEDOR_PRUEBA", "").strip()
+
+    estados: dict[str, dict] = {}
+    for proveedor, lotes in grupos.items():
+        if proveedor == SIN_PROVEEDOR:
+            estados[proveedor] = {"lotes": len(lotes), "enviado": False}
+            continue
+        aviso = construir_reporte_proveedor(proveedor, lotes, fecha_referencia)
+        print("\n" + aviso)
+        enviado_tg = enviar_telegram(aviso, chat_proveedor)
+        asunto = f"FarmaSys - Devolución de lotes para {proveedor} ({fecha_referencia.isoformat()})"
+        enviado_mail = enviar_correo(aviso, asunto, correo_proveedor)
+        estados[proveedor] = {"lotes": len(lotes), "enviado": enviado_tg or enviado_mail}
+        print(f"[INFO] Aviso a proveedor '{proveedor}' -> Telegram: {enviado_tg} | Correo: {enviado_mail}")
+    return estados
+
+
+def main() -> int:
     base_dir = Path(__file__).resolve().parent
-    ruta_csv = Path(os.getenv("RUTA_LOTES", base_dir / "lotes.csv"))
-    ruta_db = Path(os.getenv("RUTA_DB", base_dir / "farmasys.db"))
+    ruta_csv = Path(os.getenv("RUTA_LOTES", "").strip() or base_dir / "lotes.csv")
     fecha_env = os.getenv("FECHA_REFERENCIA", "").strip()
-    hoy = date.today()
+    hoy = _fecha_de_hoy()
     if fecha_env:
         try:
             hoy = datetime.strptime(fecha_env, "%Y-%m-%d").date()
         except ValueError:
             print(f"[AVISO] FECHA_REFERENCIA inválida ('{fecha_env}'), usando fecha actual {hoy.isoformat()}.")
 
-    resultados = revisar_lotes(ruta_csv, hoy, ruta_db)
-    reporte = construir_reporte(resultados, hoy)
-    print(reporte)
+    resultados = revisar_lotes(ruta_csv, hoy)
 
+    # 1) Un aviso por proveedor con sus lotes de devolución (0 a 30 días).
+    grupos = agrupar_devoluciones_por_proveedor(resultados)
+    avisos_proveedor = avisar_proveedores(grupos, hoy)
+
+    # 2) Reporte consolidado al encargado, con el estado de cada aviso a proveedor.
+    reporte = construir_reporte(resultados, hoy, avisos_proveedor)
+    print("\n" + reporte)
     enviado_tg = enviar_telegram(reporte)
-    enviado_mail = enviar_correo(reporte, hoy)
+    asunto = f"FarmaSys - Agenda diaria de caducidades ({hoy.isoformat()})"
+    enviado_mail = enviar_correo(reporte, asunto, os.getenv("REPORTE_EMAIL_TO", ""))
+    print(f"\n[INFO] Reporte al encargado -> Telegram: {enviado_tg} | Correo: {enviado_mail}")
 
-    if not enviado_tg and not enviado_mail:
-        print("\n[INFO] Reporte mostrado en consola (sin secretos de Telegram/SMTP configurados).")
-    else:
-        print(f"\n[INFO] Notificaciones enviadas -> Telegram: {enviado_tg} | Correo: {enviado_mail}")
+    # 3) Estado final (H3): si un aviso no se entregó, la ejecución termina en ERROR (rojo en Actions).
+    problemas = []
+    if not resultados.get("inventario_encontrado", True):
+        problemas.append(f"no se encontró el inventario '{ruta_csv}' o está vacío")
+    if not (enviado_tg or enviado_mail):
+        problemas.append("el reporte al encargado no se entregó por ningún canal")
+    fallidos = [p for p, e in avisos_proveedor.items() if p != SIN_PROVEEDOR and not e["enviado"]]
+    if fallidos:
+        problemas.append(f"no se entregó el aviso a: {', '.join(fallidos)}")
+
+    if problemas:
+        for problema in problemas:
+            print(f"[ERROR] {problema}")
+        return 1
+    print("[OK] Todos los avisos se entregaron.")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
