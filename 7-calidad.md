@@ -46,18 +46,11 @@ Conteo del reporte obtenido: Devolución 2, Promoción 2, Vencidos 1, Vigentes 1
 | P8 | RF5 / RF7 | Lotes de 0 a 30 días de **dos o más proveedores ficticios** (`flujo/fronteras.csv` trae la columna `proveedor`) | Cada proveedor de prueba recibe solo sus lotes a devolver, agrupados; el encargado recibe además el consolidado | ⟦COMPLETAR cuando exista el envío al proveedor (H1): número de ejecución, canal y captura de lo recibido por cada contacto ficticio⟧ | **Pendiente** |
 | P9 | RNF1 | Ejecución programada en GitHub Actions sin computadora encendida | Termina en la nube y envía el reporte | Ejecución 47701277822 (`schedule`, 06/12/2026) en verde; log con `Telegram: True` | Sí |
 | P10 | RNF2 | Revisión de archivos e historial de Git | 0 secretos o contraseñas en texto plano | Secretos leídos con `os.getenv` desde GitHub Secrets; `*.db` ignorado en `.gitignore` | Sí |
-| P11 | RNF3 | **500 lotes en la nube**, de inicio a fin, **incluido el envío** (`flujo/lotes_500.csv`) | Ejecución completa menor a 5 minutos y reporte recibido | ⟦COMPLETAR: número de ejecución, duración del job, `Telegram: True/False`, partes recibidas⟧ | ⟦COMPLETAR⟧ |
+| P11 | RNF3 | **500 lotes en la nube**, de inicio a fin, **incluido el envío** (`flujo/lotes_500.csv`) | Ejecución completa menor a 5 minutos y reporte recibido | Corrida #11 (ID 48681348828, `workflow_dispatch`, rama `prueba-500`, commit `821968b`, 10/12/2026, `fecha_referencia` 2026-12-10): paso «Ejecutar revisión de caducidades» 3 s, job 8 s, corrida total 14 s. Reporte: 35 Devolución, 41 Promoción, 23 Vencidos, 401 Vigentes (mismos conteos que la prueba local P12). Log: `Telegram: True | Correo: False`; el reporte llegó a Telegram (captura opcional en `docs/evidencias/p11_telegram.png`). El envío al proveedor aún no existe (H1), así que esta medición no lo incluye | Sí |
 | P12 | RNF3 (prueba distinta, local) | Mismo archivo de 500 lotes, solo clasificación y armado del reporte, sin envío | Menor a 5 minutos | 0.06 s en ejecución local (10/12/2026): 35 Devolución, 41 Promoción, 23 Vencidos, 401 Vigentes; reporte de 14,367 caracteres | Sí (solo local) |
 | P13 | H3 | Ejecución sin canales configurados (sin secretos de Telegram ni SMTP) | El proceso termina con error para que Actions no marque éxito | Termina con código 0 y solo imprime «Reporte mostrado en consola» (prueba local, 10/12/2026) | **No** (pendiente de corrección) |
 
-**Cómo medir P11 en la nube sin tocar `main`:**
-
-1. Crear una rama `prueba-500` y en ella reemplazar `flujo/lotes.csv` por el contenido de `flujo/lotes_500.csv`.
-2. En GitHub, ir a **Actions → Revision Diaria de Caducidades (Caso 19) → Run workflow**, elegir la rama `prueba-500` y escribir `2026-12-10` en `fecha_referencia`.
-3. Al terminar, anotar el número de ejecución (la URL `/actions/runs/…`), la duración total del job y la línea final del log (`Telegram: … | Correo: …`).
-4. Anotar cuántas partes llegaron a Telegram (localmente el reporte se partió en 4).
-5. Cuando exista el envío al proveedor, repetir la prueba para que la medición incluya también ese envío.
-6. Borrar la rama `prueba-500` al terminar.
+**Cómo se midió P11 (para repetirla):** en una rama `prueba-500` se reemplazó `flujo/lotes.csv` por el contenido de `flujo/lotes_500.csv` y se lanzó **Actions → Revision Diaria de Caducidades (Caso 19) → Run workflow** sobre esa rama con `fecha_referencia` = `2026-12-10`. La duración se tomó de los tiempos de inicio y fin que GitHub registra para el paso, el job y la corrida (en segundos enteros). Cuando exista el envío al proveedor (H1), se repetirá la prueba para incluirlo.
 
 ## 3. Revisión cruzada de código (`/flujo`)
 
