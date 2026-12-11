@@ -1,8 +1,8 @@
-﻿producto,lote,fecha_caducidad,cantidad
-Paracetamol 500mg,LOTE-A1,2026-12-20,30
-Paracetamol 500mg,LOTE-B2,2027-01-22,45
-Paracetamol 500mg,LOTE-C3,2027-08-15,100
-Amoxicilina 500mg,LOTE-D4,2026-12-15,12
-Ibuprofeno 400mg,LOTE-E5,2027-01-18,25
-Loratadina 10mg,LOTE-F6,2026-11-25,8
-Omeprazol 20mg,LOTE-ERR,fecha-invalida,10
+producto,lote,fecha_caducidad,cantidad,proveedor
+Paracetamol 500mg,LOTE-A1,2026-12-20,30,Distribuidora Norte (ficticio)
+Paracetamol 500mg,LOTE-B2,2027-01-22,45,Distribuidora Norte (ficticio)
+Paracetamol 500mg,LOTE-C3,2027-08-15,100,Distribuidora Norte (ficticio)
+Amoxicilina 500mg,LOTE-D4,2026-12-15,12,Laboratorios Centro (ficticio)
+Ibuprofeno 400mg,LOTE-E5,2027-01-18,25,Distribuidora Sur (ficticio)
+Loratadina 10mg,LOTE-F6,2026-11-25,8,Laboratorios Centro (ficticio)
+Omeprazol 20mg,LOTE-ERR,fecha-invalida,10,Distribuidora Sur (ficticio)
