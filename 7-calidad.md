@@ -1,34 +1,78 @@
 # Misión 7: Pruebas y calidad — Farmacia (Caso 19)
 
+> Los campos marcados **⟦COMPLETAR⟧** son mediciones que el equipo debe hacer y anotar con el dato real. No se deben llenar con estimaciones.
+
 ## 1. Indicadores antes vs. después
+
+Todas las comparaciones usan **la misma muestra**: los 7 registros de `flujo/lotes.csv` (6 válidos y 1 con fecha inválida), con fecha de referencia `2026-12-05`. Así se comparan conteos del mismo conjunto, no impresiones.
 
 | Indicador | Antes (manual) | Después (FarmaSys) | Cómo se midió |
 | --- | --- | --- | --- |
-| Tiempo por operación (5 lotes) | 3 min 36 s (unos 43 s por lote) | 9 s | Cronómetro con 5 lotes de fechas distintas (~43 s/lote medidos en prueba, frente a 3 min estimados en `2-negocio.md`) vs. corrida en GitHub Actions |
-| Tasa de errores u omisiones | Revisión manual propensa a omisiones | 0% en válidos (6 de 6 bien clasificados; 1 error reportado en `flujo/lotes.csv`) | Comparación manual contra la salida de `flujo/revisar_caducidades.py` con fecha de referencia `2026-12-05` |
-| Lotes múltiples sin mezcla | Revisión visual propensa a confusión | 100% (3 lotes de `Paracetamol 500mg` separados) | `LOTE-A1` (`2026-12-20`, Devolución), `LOTE-B2` (`2027-01-22`, Promoción) y `LOTE-C3` (`2027-08-15`, Vigente) |
+| Tiempo **por lote** | 43.2 s/lote (216 s ÷ 5 lotes, cronometrado) | ⟦COMPLETAR: duración del paso «Ejecutar revisión» ÷ 7⟧ s/lote | Manual: cronómetro revisando 5 lotes con fechas distintas. Automático: duración del paso en el log de GitHub Actions dividida entre los 7 registros. |
+| Tiempo **por corrida completa** (7 registros) | ⟦COMPLETAR: tiempo cronometrado revisando los 7 registros a mano⟧ s | 9 s (corrida #5 en GitHub Actions, incluye el envío por Telegram) | Manual: cronómetro. Automático: duración total del job en Actions. Los 9 s son de una corrida completa, **no** de un lote, y no se comparan directamente con los 43.2 s/lote. |
+| Errores u omisiones | ⟦COMPLETAR: n⟧ de 7 registros mal clasificados u omitidos (⟦COMPLETAR: n ÷ 7 × 100⟧ %) | 0 de 7 (0 %): 6 válidos bien clasificados y 1 error reportado con su motivo | Se comparó cada fila contra la clasificación esperada según la tabla de 3-requisitos.md. |
+| Lotes del mismo producto separados correctamente | ⟦COMPLETAR: n⟧ de 3 lotes de `Paracetamol 500mg` (⟦COMPLETAR⟧ %) | 3 de 3 (100 %): `LOTE-A1` Devolución, `LOTE-B2` Promoción, `LOTE-C3` Vigente | Mismo conjunto. Comprobado con la ejecución programada 47701277822. |
+
+**Cómo llenar la columna manual:** una persona que no conozca el resultado revisa a mano las 7 filas de `flujo/lotes.csv` con fecha `2026-12-05`, anota su clasificación y el tiempo total. Después se cuentan las diferencias contra la clasificación correcta (P1, P2 y P6).
 
 ## 2. Matriz de pruebas por requisito
 
+### 2.1 Pruebas de frontera (RF4, RF5, RF6)
+
+Archivo de prueba: `flujo/pruebas/fronteras.csv` (6 lotes, uno por cada frontera). Fecha de referencia fija: **`2026-12-10`**. Se ejecutó el script real `flujo/revisar_caducidades.py` con `FECHA_REFERENCIA=2026-12-10` y `RUTA_LOTES=flujo/pruebas/fronteras.csv` (ejecución local, Python 3.13.18, 10/12/2026).
+
+| Prueba | Requisito | Lote | Caducidad | Días restantes | Esperado | Obtenido | ¿Pasa? |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| F1 | RF6 | `F-1` | `2026-12-09` | −1 | Vencido | Vencido | Sí |
+| F2 | RF5 | `F+0` | `2026-12-10` | 0 | Devolución | Devolución | Sí |
+| F3 | RF5 | `F+30` | `2027-01-09` | 30 | Devolución | Devolución | Sí |
+| F4 | RF4 | `F+31` | `2027-01-10` | 31 | Promoción | Promoción | Sí |
+| F5 | RF4 | `F+60` | `2027-02-08` | 60 | Promoción | Promoción | Sí |
+| F6 | RF4 | `F+61` | `2027-02-09` | 61 | Vigente | Vigente | Sí |
+
+Conteo del reporte obtenido: Devolución 2, Promoción 2, Vencidos 1, Vigentes 1. Las 6 fronteras se clasifican como se esperaba.
+
+### 2.2 Matriz general
+
 | Prueba | ID | Dato o escenario de entrada | Resultado esperado | Resultado obtenido | ¿Pasa? |
 | --- | --- | --- | --- | --- | --- |
-| P1 | RF1 | `flujo/lotes.csv` con 7 registros, corrida en GitHub Actions | Inicia sola y lee los 7 registros | Reporte con 6 lotes clasificados + 1 error = 7 | Sí |
-| P2 | RF2 | `Paracetamol 500mg` con `LOTE-A1`, `LOTE-B2` y `LOTE-C3` | Cada lote queda en su rango independiente | `LOTE-A1` en devolución, `LOTE-B2` en promoción y `LOTE-C3` vigente | Sí |
-| P3 | RF3 | `LOTE-ERR` con `fecha-invalida` en `flujo/lotes.csv`; prueba local con fila sin lote, `31/02/2027`, lote repetido y coma extra | Aparta cada fila con su motivo en español y sigue con las demás | 1 error en la corrida; 4 errores con su motivo en la prueba local | Sí |
-| P4 | RF4 | Lotes a 48 días (`LOTE-B2`, `2027-01-22`) y 44 días (`LOTE-E5`, `2027-01-18`) al `2026-12-05` | Marcan en promoción (31 a 60 días) | `LOTE-B2` y `LOTE-E5` listados en promoción | Sí |
-| P5 | RF5 | Lotes a 15 días (`LOTE-A1`, `2026-12-20`) y 10 días (`LOTE-D4`, `2026-12-15`) al `2026-12-05` | Marcan en devolución a proveedor (0 a 30 días) | `LOTE-A1` y `LOTE-D4` listados en devolución a proveedor | Sí |
-| P6 | RF6 | `Loratadina 10mg` / `LOTE-F6` caducado el `2026-11-25` al `2026-12-05` | Aparece solo en vencidos (< 0 días) | Listado únicamente en vencidos | Sí |
-| P7 | RF7 | Corrida completa y reporte largo (> 4,096 caracteres) en Telegram | Llega completo al encargado en partes ordenadas | Recibido por Telegram (corrida #5); fragmentación probada localmente con un reporte de 500 lotes | Sí |
-| P8 | RNF1 | Ejecución programada en GitHub Actions sin PC encendida | Termina en la nube y envía el reporte | Corrida #5 (cron, 05/12/2026) en verde con las computadoras apagadas | Sí |
-| P9 | RNF2 | Revisión de archivos e historial de Git | 0 secretos o contraseñas en texto plano | Secretos leídos desde variables de entorno / GitHub Secrets; `farmasys.db` ignorado | Sí |
-| P10 | RNF3 | Inventario de 500 lotes | Ejecución menor a 5 minutos | Completada en menos de 1 s en prueba local con 500 lotes | Sí |
+| P1 | RF1 | `flujo/lotes.csv` con 7 registros, ejecución programada en GitHub Actions | Inicia sola y lee los 7 registros | Ejecución 47701277822: 6 lotes clasificados + 1 error = 7 | Sí |
+| P2 | RF2 | `Paracetamol 500mg` con `LOTE-A1`, `LOTE-B2` y `LOTE-C3` | Cada lote queda en su rango, sin mezclarse | `LOTE-A1` Devolución, `LOTE-B2` Promoción, `LOTE-C3` Vigente | Sí |
+| P3 | RF3 | `LOTE-ERR` con `fecha-invalida`; prueba local con fila sin lote, `31/02/2027`, lote repetido y coma extra | Aparta cada fila con su motivo en español y sigue con las demás | 1 error en la corrida; 4 errores con su motivo en la prueba local | Sí |
+| P4 | RF4 | Fronteras 31, 60 y 61 días (F4 a F6, sección 2.1) | 31 y 60 en Promoción; 61 en Vigente | Igual a lo esperado | Sí |
+| P5 | RF5 | Fronteras 0 y 30 días (F2 y F3, sección 2.1) | Ambos en Devolución | Igual a lo esperado | Sí |
+| P6 | RF6 | Frontera −1 día (F1) y `LOTE-F6` caducado el `2026-11-25` al `2026-12-05` | Solo en Vencidos | Solo en Vencidos | Sí |
+| P7 | RF7 | Corrida completa y reporte largo (> 4,096 caracteres) en Telegram | El encargado recibe el consolidado completo, en partes ordenadas si es largo | Recibido por Telegram (ejecución 47701277822); fragmentación probada localmente con 500 lotes (4 partes de 3,775, 3,742, 3,783 y 2,238 caracteres) | Sí |
+| P8 | RF5 / RF7 | Lotes de 0 a 30 días de **dos o más proveedores ficticios** (`flujo/pruebas/fronteras.csv` trae la columna `proveedor`) | Cada proveedor de prueba recibe solo sus lotes a devolver, agrupados; el encargado recibe además el consolidado | ⟦COMPLETAR cuando exista el envío al proveedor (H1): número de ejecución, canal y captura de lo recibido por cada contacto ficticio⟧ | **Pendiente** |
+| P9 | RNF1 | Ejecución programada en GitHub Actions sin computadora encendida | Termina en la nube y envía el reporte | Ejecución 47701277822 (`schedule`, 06/12/2026) en verde; log con `Telegram: True` | Sí |
+| P10 | RNF2 | Revisión de archivos e historial de Git | 0 secretos o contraseñas en texto plano | Secretos leídos con `os.getenv` desde GitHub Secrets; `*.db` ignorado en `.gitignore` | Sí |
+| P11 | RNF3 | **500 lotes en la nube**, de inicio a fin, **incluido el envío** (`flujo/pruebas/lotes_500.csv`) | Ejecución completa menor a 5 minutos y reporte recibido | ⟦COMPLETAR: número de ejecución, duración del job, `Telegram: True/False`, partes recibidas⟧ | ⟦COMPLETAR⟧ |
+| P12 | RNF3 (prueba distinta, local) | Mismo archivo de 500 lotes, solo clasificación y armado del reporte, sin envío | Menor a 5 minutos | 0.06 s en ejecución local (10/12/2026): 35 Devolución, 41 Promoción, 23 Vencidos, 401 Vigentes; reporte de 14,367 caracteres | Sí (solo local) |
+| P13 | H3 | Ejecución sin canales configurados (sin secretos de Telegram ni SMTP) | El proceso termina con error para que Actions no marque éxito | Termina con código 0 y solo imprime «Reporte mostrado en consola» (prueba local, 10/12/2026) | **No** (pendiente de corrección) |
+
+**Cómo medir P11 en la nube sin tocar `main`:**
+
+1. Crear una rama `prueba-500` y en ella reemplazar `flujo/lotes.csv` por el contenido de `flujo/pruebas/lotes_500.csv`.
+2. En GitHub, ir a **Actions → Revision Diaria de Caducidades (Caso 19) → Run workflow**, elegir la rama `prueba-500` y escribir `2026-12-10` en `fecha_referencia`.
+3. Al terminar, anotar el número de ejecución (la URL `/actions/runs/…`), la duración total del job y la línea final del log (`Telegram: … | Correo: …`).
+4. Anotar cuántas partes llegaron a Telegram (localmente el reporte se partió en 4).
+5. Cuando exista el envío al proveedor, repetir la prueba para que la medición incluya también ese envío.
+6. Borrar la rama `prueba-500` al terminar.
 
 ## 3. Revisión cruzada de código (`/flujo`)
 
-| Punto | Qué se revisó | Hallazgo | Sí/No | Dónde (archivo y línea) | Commit |
-| --- | --- | --- | --- | --- | --- |
-| a) Lógica repetida | Validación de lotes | Estaba repetida en `_clasificar_lotes` y en la lectura del CSV; ahora está en `_validar_registro` | Sí | `flujo/revisar_caducidades.py` (`_validar_registro`) | `cd25b11` |
-| b) Código o archivos sin usar | Carpeta `mision5/` | Versión vieja del flujo que ya no se usaba; se eliminó | Sí | `mision5/` | `cd25b11` |
-| c) Versiones | Workflow vs. `5-herramientas.md` | El workflow decía `3.12` y la ficha no tenía `re` ni `unicodedata`; se fijó `3.12.16` y se agregaron a la ficha | Sí | `.github/workflows/caducidades.yml` línea 22, `5-herramientas.md` | `cd25b11` |
-| d) Páginas web/HTML | Todo el repositorio | No aplica en el proyecto | No | — | — |
-| e) Contraseñas o tokens | Código e historial de Git | Sin credenciales escritas en el código | No | `flujo/revisar_caducidades.py` (`os.getenv`) | — |
+Las líneas corresponden al corte `f120897` (5/12/2026), el que revisó el docente.
+
+| # | Archivo y línea | Hallazgo | Revisó | Commit de corrección |
+| --- | --- | --- | --- | --- |
+| 1 | `flujo/revisar_caducidades.py` (`_validar_registro`, líneas 62–79) | La validación estaba repetida en `_clasificar_lotes` y en la lectura del CSV; se unificó en una función | ⟦COMPLETAR⟧ | `cd25b11` |
+| 2 | `mision5/` (carpeta completa) | Versión vieja del flujo que ya no se usaba; se eliminó | ⟦COMPLETAR⟧ | `cd25b11` |
+| 3 | `.github/workflows/caducidades.yml`, línea 22 | Decía `3.12`; se fijó `3.12.16` y se agregaron `re` y `unicodedata` a la ficha | ⟦COMPLETAR⟧ | `cd25b11` |
+| 4 | `flujo/revisar_caducidades.py`, líneas 373–419 y 438–439 (H1) | Solo se envía al encargado (`enviar_telegram`, `enviar_correo`); falta el reporte de devolución a cada proveedor | Kenia Hernández | ⟦COMPLETAR al corregir⟧ |
+| 5 | `flujo/revisar_caducidades.py`, líneas 441–444 (H3) | Si ningún canal envía, imprime un aviso y termina con código 0; Actions muestra éxito sin aviso entregado. Debe terminar con `sys.exit(1)` | Kenia Hernández | ⟦COMPLETAR al corregir⟧ |
+| 6 | `flujo/revisar_caducidades.py`, líneas 204–207 y `flujo/bot_telegram_foto.py`, línea 322 (H2) | El bot guarda las altas en SQLite local, pero la revisión diaria solo lee la base si no existe `lotes.csv`, y el workflow no ejecuta el bot ni guarda la base. Una alta por foto no llega al reporte | Kenia Hernández | ⟦COMPLETAR al corregir⟧ |
+| 7 | `flujo/bot_telegram_foto.py`, líneas 322–337 (bot) | `escuchar_telegram()` recibe órdenes (menú, consulta, foto). La guía pide que el bot solo envíe avisos; se delimita como extensión opcional fuera del proceso diario, o se retira | Kenia Hernández | ⟦COMPLETAR al corregir⟧ |
+| 8 | `flujo/revisar_caducidades.py`, línea 316 | El reporte dice «a futuro podrás registrar también por foto», que no coincide con lo entregado | Kenia Hernández | ⟦COMPLETAR al corregir⟧ |
+| 9 | `.github/workflows/caducidades.yml`, línea 14 (H4) | `ubuntu-latest` es una etiqueta que cambia; fijar `ubuntu-24.04` | Kenia Hernández | ⟦COMPLETAR al corregir⟧ |
+| 10 | `flujo/revisar_caducidades.py`, línea 427 | `date.today()` usa la hora del servidor (UTC); conviene fijar la zona `America/Mexico_City` para que la fecha de revisión sea la local | Kenia Hernández | ⟦COMPLETAR al corregir⟧ |
+| 11 | Código e historial de Git (RNF2) | Sin contraseñas ni tokens escritos; todo se lee con `os.getenv` | Kenia Hernández | No requiere corrección |
