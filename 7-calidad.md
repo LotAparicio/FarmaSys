@@ -8,7 +8,7 @@ Todas las comparaciones usan **la misma muestra**: los 7 registros de `flujo/lot
 
 | Indicador | Antes (manual) | Después (FarmaSys) | Cómo se midió |
 | --- | --- | --- | --- |
-| Tiempo **por lote** | 43.2 s/lote (216 s ÷ 5 lotes, cronometrado) | ⟦COMPLETAR: duración del paso «Ejecutar revisión» ÷ 7⟧ s/lote | Manual: cronómetro revisando 5 lotes con fechas distintas. Automático: duración del paso en el log de GitHub Actions dividida entre los 7 registros. |
+| Tiempo **por lote** | 43.2 s/lote (216 s ÷ 5 lotes, cronometrado) | ≤ 0.14 s/lote (paso «Ejecutar revisión» ≤ 1 s ÷ 7 registros) | Manual: cronómetro revisando 5 lotes con fechas distintas. Automático: en la ejecución programada 47701277822 (06/12/2026) el paso «Ejecutar revisión de caducidades», que incluye el envío por Telegram, va de 21:01:54 a 21:01:55 UTC. GitHub registra segundos enteros, así que la duración es de 1 s como máximo; el job completo duró 7 s. |
 | Tiempo **por corrida completa** (7 registros) | ⟦COMPLETAR: tiempo cronometrado revisando los 7 registros a mano⟧ s | 9 s (corrida #5 en GitHub Actions, incluye el envío por Telegram) | Manual: cronómetro. Automático: duración total del job en Actions. Los 9 s son de una corrida completa, **no** de un lote, y no se comparan directamente con los 43.2 s/lote. |
 | Errores u omisiones | ⟦COMPLETAR: n⟧ de 7 registros mal clasificados u omitidos (⟦COMPLETAR: n ÷ 7 × 100⟧ %) | 0 de 7 (0 %): 6 válidos bien clasificados y 1 error reportado con su motivo | Se comparó cada fila contra la clasificación esperada según la tabla de 3-requisitos.md. |
 | Lotes del mismo producto separados correctamente | ⟦COMPLETAR: n⟧ de 3 lotes de `Paracetamol 500mg` (⟦COMPLETAR⟧ %) | 3 de 3 (100 %): `LOTE-A1` Devolución, `LOTE-B2` Promoción, `LOTE-C3` Vigente | Mismo conjunto. Comprobado con la ejecución programada 47701277822. |
@@ -19,7 +19,7 @@ Todas las comparaciones usan **la misma muestra**: los 7 registros de `flujo/lot
 
 ### 2.1 Pruebas de frontera (RF4, RF5, RF6)
 
-Archivo de prueba: `flujo/pruebas/fronteras.csv` (6 lotes, uno por cada frontera). Fecha de referencia fija: **`2026-12-10`**. Se ejecutó el script real `flujo/revisar_caducidades.py` con `FECHA_REFERENCIA=2026-12-10` y `RUTA_LOTES=flujo/pruebas/fronteras.csv` (ejecución local, Python 3.13.18, 10/12/2026).
+Archivo de prueba: `flujo/fronteras.csv` (6 lotes, uno por cada frontera). Fecha de referencia fija: **`2026-12-10`**. Se ejecutó el script real `flujo/revisar_caducidades.py` con `FECHA_REFERENCIA=2026-12-10` y `RUTA_LOTES=flujo/fronteras.csv` (ejecución local, Python 3.13.18, 10/12/2026).
 
 | Prueba | Requisito | Lote | Caducidad | Días restantes | Esperado | Obtenido | ¿Pasa? |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -43,16 +43,16 @@ Conteo del reporte obtenido: Devolución 2, Promoción 2, Vencidos 1, Vigentes 1
 | P5 | RF5 | Fronteras 0 y 30 días (F2 y F3, sección 2.1) | Ambos en Devolución | Igual a lo esperado | Sí |
 | P6 | RF6 | Frontera −1 día (F1) y `LOTE-F6` caducado el `2026-11-25` al `2026-12-05` | Solo en Vencidos | Solo en Vencidos | Sí |
 | P7 | RF7 | Corrida completa y reporte largo (> 4,096 caracteres) en Telegram | El encargado recibe el consolidado completo, en partes ordenadas si es largo | Recibido por Telegram (ejecución 47701277822); fragmentación probada localmente con 500 lotes (4 partes de 3,775, 3,742, 3,783 y 2,238 caracteres) | Sí |
-| P8 | RF5 / RF7 | Lotes de 0 a 30 días de **dos o más proveedores ficticios** (`flujo/pruebas/fronteras.csv` trae la columna `proveedor`) | Cada proveedor de prueba recibe solo sus lotes a devolver, agrupados; el encargado recibe además el consolidado | ⟦COMPLETAR cuando exista el envío al proveedor (H1): número de ejecución, canal y captura de lo recibido por cada contacto ficticio⟧ | **Pendiente** |
+| P8 | RF5 / RF7 | Lotes de 0 a 30 días de **dos o más proveedores ficticios** (`flujo/fronteras.csv` trae la columna `proveedor`) | Cada proveedor de prueba recibe solo sus lotes a devolver, agrupados; el encargado recibe además el consolidado | ⟦COMPLETAR cuando exista el envío al proveedor (H1): número de ejecución, canal y captura de lo recibido por cada contacto ficticio⟧ | **Pendiente** |
 | P9 | RNF1 | Ejecución programada en GitHub Actions sin computadora encendida | Termina en la nube y envía el reporte | Ejecución 47701277822 (`schedule`, 06/12/2026) en verde; log con `Telegram: True` | Sí |
 | P10 | RNF2 | Revisión de archivos e historial de Git | 0 secretos o contraseñas en texto plano | Secretos leídos con `os.getenv` desde GitHub Secrets; `*.db` ignorado en `.gitignore` | Sí |
-| P11 | RNF3 | **500 lotes en la nube**, de inicio a fin, **incluido el envío** (`flujo/pruebas/lotes_500.csv`) | Ejecución completa menor a 5 minutos y reporte recibido | ⟦COMPLETAR: número de ejecución, duración del job, `Telegram: True/False`, partes recibidas⟧ | ⟦COMPLETAR⟧ |
+| P11 | RNF3 | **500 lotes en la nube**, de inicio a fin, **incluido el envío** (`flujo/lotes_500.csv`) | Ejecución completa menor a 5 minutos y reporte recibido | ⟦COMPLETAR: número de ejecución, duración del job, `Telegram: True/False`, partes recibidas⟧ | ⟦COMPLETAR⟧ |
 | P12 | RNF3 (prueba distinta, local) | Mismo archivo de 500 lotes, solo clasificación y armado del reporte, sin envío | Menor a 5 minutos | 0.06 s en ejecución local (10/12/2026): 35 Devolución, 41 Promoción, 23 Vencidos, 401 Vigentes; reporte de 14,367 caracteres | Sí (solo local) |
 | P13 | H3 | Ejecución sin canales configurados (sin secretos de Telegram ni SMTP) | El proceso termina con error para que Actions no marque éxito | Termina con código 0 y solo imprime «Reporte mostrado en consola» (prueba local, 10/12/2026) | **No** (pendiente de corrección) |
 
 **Cómo medir P11 en la nube sin tocar `main`:**
 
-1. Crear una rama `prueba-500` y en ella reemplazar `flujo/lotes.csv` por el contenido de `flujo/pruebas/lotes_500.csv`.
+1. Crear una rama `prueba-500` y en ella reemplazar `flujo/lotes.csv` por el contenido de `flujo/lotes_500.csv`.
 2. En GitHub, ir a **Actions → Revision Diaria de Caducidades (Caso 19) → Run workflow**, elegir la rama `prueba-500` y escribir `2026-12-10` en `fecha_referencia`.
 3. Al terminar, anotar el número de ejecución (la URL `/actions/runs/…`), la duración total del job y la línea final del log (`Telegram: … | Correo: …`).
 4. Anotar cuántas partes llegaron a Telegram (localmente el reporte se partió en 4).
