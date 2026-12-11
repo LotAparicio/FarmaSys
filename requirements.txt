@@ -1,0 +1,1 @@
+# FarmaSys: solo librería estándar de Python 3.12.16, sin dependencias externas
