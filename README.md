@@ -1,6 +1,6 @@
 # 💊 FarmaSys · integrador-caso-19
 
-![Revisión diaria de caducidades](https://github.com/LotAparicio/FarmaSys/actions/workflows/caducidades.yml/badge.svg)
+![Revisión diaria de caducidades](https://github.com/LotAparicio/integrador-caso-19/actions/workflows/caducidades.yml/badge.svg)
 
 | | |
 | --- | --- |
