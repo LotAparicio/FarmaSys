@@ -1,0 +1,7 @@
+producto,lote,fecha_caducidad,cantidad,proveedor
+Prueba Frontera,F-1,2026-12-09,10,Distribuidora Norte (ficticio)
+Prueba Frontera,F+0,2026-12-10,10,Distribuidora Sur (ficticio)
+Prueba Frontera,F+30,2027-01-09,10,Laboratorios Centro (ficticio)
+Prueba Frontera,F+31,2027-01-10,10,Distribuidora Norte (ficticio)
+Prueba Frontera,F+60,2027-02-08,10,Distribuidora Sur (ficticio)
+Prueba Frontera,F+61,2027-02-09,10,Laboratorios Centro (ficticio)
